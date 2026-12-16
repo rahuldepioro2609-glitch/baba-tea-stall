@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#e23744" />
+  <title>Baba Tea Stall — Online Order</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./images/baba-tea-icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Splash Screen on App Open -->
+  <div id="splash-screen" class="splash-screen">
+    <div class="splash-center">
+      <img src="./images/baba-tea-icon-192.png" alt="Baba Tea Stall" class="splash-img" onerror="this.style.display='none'" />
+      <h1 class="splash-title">Baba Tea Stall</h1>
+      <p class="splash-sub">चाय • दाल-सब्ज़ी • पराठा • फास्ट फूड • Cold Drinks</p>
+    </div>
+    <div class="splash-powered">
+      <span>Powered by</span>
+      <strong>Depioro Tech</strong>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top App Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand-block">
+          <img src="./images/baba-tea-icon-192.png" alt="Logo" class="brand-logo-img" />
+          <div>
+            <div class="brand-name">Baba Tea Stall</div>
+            <div class="brand-meta">
+              <span class="dot-live"></span> Open Now • 64 Items • FREE Delivery
+            </div>
+          </div>
+        </div>
+        <div class="mode-tabs">
+          <button id="tab-customer" class="mode-tab active" onclick="switchView('customer')">Order</button>
+          <button id="tab-tracker" class="mode-tab" onclick="switchView('tracker')">Track</button>
+          <button id="tab-kitchen" class="mode-tab" onclick="switchView('kitchen')">Kitchen</button>
+        </div>
+      </div>
+
+      <!-- Order Type Bar (Zomato-style) -->
+      <div id="customer-controls">
+        <div class="service-pills">
+          <button class="service-pill active" data-mode="Delivery" onclick="setOrderMode('Delivery')">🛵 FREE Delivery</button>
+          <button class="service-pill" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dine-In</button>
+          <button class="service-pill" data-mode="Takeaway" onclick="setOrderMode('Takeaway')">🛍️ Takeaway</button>
+        </div>
+
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input id="search-input" type="text" placeholder="Search दाल, पनीर, चाय, मैगी, पराठा, Cold Drinks..." oninput="renderMenu()" />
+        </div>
+
+        <div class="promo-banner">
+          <span>🎉 खुशखबरी! सभी ऑर्डर पर <strong>Delivery बिल्कुल FREE</strong> है</span>
+          <span class="rating-pill">4.9 ★</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CUSTOMER VIEW -->
+    <main id="view-customer" class="main-content">
+      <div id="category-bar" class="category-bar"></div>
+      <div id="menu-list" class="menu-list"></div>
+    </main>
+
+    <!-- LIVE ORDER TRACKER VIEW -->
+    <main id="view-tracker" class="main-content hidden">
+      <div class="section-head">
+        <h2>Live Order Tracking</h2>
+        <button class="btn-ghost" onclick="loadOrders()">↻ Refresh</button>
+      </div>
+      <div id="tracker-list" class="tracker-list"></div>
+    </main>
+
+    <!-- KITCHEN / ADMIN PANEL VIEW -->
+    <main id="view-kitchen" class="main-content hidden">
+      <div class="kitchen-stats" id="kitchen-stats"></div>
+      <div class="section-head">
+        <h2>Incoming Orders</h2>
+        <button class="btn-ghost" onclick="loadOrders()">↻ Refresh</button>
+      </div>
+      <div id="kitchen-orders" class="kitchen-orders"></div>
+
+      <div class="section-head" style="margin-top: 20px;">
+        <h2>Menu Stock Control (64 Items)</h2>
+      </div>
+      <div id="kitchen-menu" class="kitchen-menu"></div>
+    </main>
+
+    <!-- Floating Zomato Cart Bar -->
+    <div id="cart-bar" class="cart-bar hidden" onclick="openCartModal()">
+      <div class="cart-bar-left">
+        <span id="cart-bar-count" class="cart-count">0 ITEMS</span>
+        <span id="cart-bar-total" class="cart-total">₹0 • FREE Delivery</span>
+      </div>
+      <div class="cart-bar-right">View Cart →</div>
+    </div>
+
+    <!-- Persistent Bottom Branding -->
+    <footer class="powered-footer">
+      Powered by <strong>Depioro Tech</strong>
+    </footer>
+  </div>
+
+  <!-- Customization Modal (for Chai) -->
+  <div id="custom-modal" class="modal-backdrop hidden" onclick="closeCustomModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <h3 id="custom-item-name">Customize Chai</h3>
+          <p id="custom-item-price" class="muted">₹15</p>
+        </div>
+        <button class="close-btn" onclick="closeCustomModal()">✕</button>
+      </div>
+      <div class="custom-group">
+        <label class="custom-label">Sugar Level (चीनी)</label>
+        <div class="chip-row" id="opt-sugar">
+          <button class="chip active" onclick="selectChip(this, 'sugar', 'Normal Sugar')">Normal</button>
+          <button class="chip" onclick="selectChip(this, 'sugar', 'Less Sugar')">कम चीनी</button>
+          <button class="chip" onclick="selectChip(this, 'sugar', 'No Sugar')">बिना चीनी</button>
+        </div>
+      </div>
+      <div class="custom-group">
+        <label class="custom-label">Preference</label>
+        <div class="chip-row" id="opt-addon">
+          <button class="chip active" onclick="selectChip(this, 'addon', 'Standard')">Standard</button>
+          <button class="chip" onclick="selectChip(this, 'addon', 'Extra Adrak')">Extra Adrak</button>
+          <button class="chip" onclick="selectChip(this, 'addon', 'Kadak Chai')">कड़क चाय</button>
+        </div>
+      </div>
+      <button class="btn-primary full-btn" onclick="confirmCustomAdd()">Add to Cart</button>
+    </div>
+  </div>
+
+  <!-- Cart & Checkout Modal -->
+  <div id="cart-modal" class="modal-backdrop hidden" onclick="closeCartModal(event)">
+    <div class="modal-sheet tall" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Your Order Cart</h3>
+        <button class="close-btn" onclick="closeCartModal()">✕</button>
+      </div>
+      <div id="cart-items-wrap" class="cart-items-wrap"></div>
+
+      <div class="bill-box" id="bill-box"></div>
+
+      <div class="checkout-form">
+        <input id="cust-name" type="text" placeholder="आपका नाम (Your Name)" />
+        <input id="cust-phone" type="tel" placeholder="मोबाइल नंबर (Phone Number)" />
+        <input id="cust-loc" type="text" placeholder="डिलीवरी पता / लोकेशन" />
+        <div class="chip-row" id="pay-methods">
+          <button class="chip active" onclick="selectPay(this, 'UPI')">Paytm / UPI QR</button>
+          <button class="chip" onclick="selectPay(this, 'Cash')">Cash on Delivery</button>
+        </div>
+      </div>
+
+      <div id="upi-box" class="upi-box">
+        <img src="./images/upi_qr.jpg" alt="Paytm UPI QR Code" class="upi-qr-img" />
+        <div class="upi-id">UPI ID: <strong>paytm.s20zz3s@pty</strong></div>
+        <button type="button" class="btn-outline full-btn" onclick="payViaUpi()">💸 Pay via UPI App</button>
+      </div>
+
+      <div class="checkout-actions">
+        <button id="place-order-btn" class="btn-primary full-btn" onclick="placeOrder(false)">✅ Confirm Order (Live Track)</button>
+        <button type="button" class="btn-whatsapp full-btn" onclick="placeOrder(true)">📲 Confirm & Send on WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>

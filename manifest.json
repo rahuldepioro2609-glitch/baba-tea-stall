@@ -1,0 +1,20 @@
+{
+  "name": "Baba Tea Stall — Online Order",
+  "short_name": "Baba Tea Stall",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#e23744",
+  "theme_color": "#e23744",
+  "icons": [
+    {
+      "src": "./images/baba-tea-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./images/baba-tea-icon-512-1.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

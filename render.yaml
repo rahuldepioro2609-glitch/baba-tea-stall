@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: baba-tea-stall-order-app
+    runtime: python
+    buildCommand: ""
+    startCommand: python3 server.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
