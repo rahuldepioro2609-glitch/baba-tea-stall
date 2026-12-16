@@ -2,6 +2,7 @@ let menuItems = [];
 let cart = [];
 let orders = [];
 let activeCategory = "All";
+let quickFilter = "all";
 let orderMode = "Delivery";
 let paymentMethod = "UPI";
 let customTarget = null;
@@ -30,7 +31,7 @@ async function loadMenu() {
       if (Array.isArray(data.items) && data.items.length) {
         apiMode = true;
         menuItems = data.items;
-        renderCategories();
+        renderMindCarousel();
         renderMenu();
         renderKitchenMenu();
         return;
@@ -38,7 +39,6 @@ async function loadMenu() {
     }
   } catch (_) {}
 
-  // Static fallback (GitHub Pages mode)
   apiMode = false;
   const res = await fetch("./menu.json");
   const items = await res.json();
@@ -47,7 +47,7 @@ async function loadMenu() {
     ...it,
     in_stock: stockMap[it.id] !== undefined ? stockMap[it.id] : it.in_stock,
   }));
-  renderCategories();
+  renderMindCarousel();
   renderMenu();
   renderKitchenMenu();
 }
@@ -75,13 +75,14 @@ function switchView(view) {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
     document.getElementById(`tab-${v}`).classList.toggle("active", v === view);
   });
-  document.getElementById("customer-controls").classList.toggle("hidden", view !== "customer");
+  document.getElementById("z-search-section").classList.toggle("hidden", view !== "customer");
+  document.getElementById("menu-fab").classList.toggle("hidden", view !== "customer");
   updateCartBar();
 }
 
 function setOrderMode(mode) {
   orderMode = mode;
-  document.querySelectorAll(".service-pill").forEach((btn) => {
+  document.querySelectorAll(".z-mode-btn").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.mode === mode);
   });
   const locInput = document.getElementById("cust-loc");
@@ -90,83 +91,171 @@ function setOrderMode(mode) {
   else locInput.placeholder = "Pickup Time (e.g. 15 mins में)";
 }
 
-function renderCategories() {
+function clearSearch() {
+  document.getElementById("search-input").value = "";
+  renderMenu();
+}
+
+function renderMindCarousel() {
+  const shortLabels = {
+    "All": "All Menu",
+    "🍛 दाल और सब्ज़ियाँ": "दाल-सब्ज़ी",
+    "🍚 रायता / चावल / पुलाव / रोटी": "रोटी-चावल",
+    "☕ चाय / फास्ट फूड": "चाय-मैगी",
+    "🥜 बिस्किट / नमकीन / चिप्स": "नमकीन",
+    "🥤 Cold Drinks": "Cold Drinks",
+    "🍽️ अन्य आइटम": "अन्य",
+  };
   const cats = ["All", ...new Set(menuItems.map((i) => i.category))];
-  const bar = document.getElementById("category-bar");
-  bar.innerHTML = cats
-    .map(
-      (c) =>
-        `<button class="cat-pill ${c === activeCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">${c}</button>`
-    )
+  const wrap = document.getElementById("mind-carousel");
+  wrap.innerHTML = cats
+    .map((c) => {
+      const sample = c === "All" ? menuItems.find((m) => m.name.includes("कुल्हड़ चाय")) || menuItems[0] : menuItems.find((m) => m.category === c);
+      const img = sample ? sample.image_url : "./images/baba-tea-icon-192.png";
+      return `
+        <div class="z-mind-item ${c === activeCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">
+          <div class="z-mind-ring"><img src="${img}" alt="${c}" loading="lazy" /></div>
+          <div class="z-mind-lbl">${shortLabels[c] || c}</div>
+        </div>
+      `;
+    })
     .join("");
 }
 
 function selectCategory(cat) {
   activeCategory = cat;
-  renderCategories();
+  renderMindCarousel();
+  renderMenu();
+}
+
+function setQuickFilter(filter, btn) {
+  quickFilter = filter;
+  document.querySelectorAll(".z-filter-chip").forEach((b) => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
   renderMenu();
 }
 
 function renderMenu() {
-  const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+  const input = document.getElementById("search-input");
+  const q = (input.value || "").trim().toLowerCase();
+  document.getElementById("clear-search").classList.toggle("hidden", !q);
+
   const filtered = menuItems.filter((item) => {
     const catOk = activeCategory === "All" || item.category === activeCategory;
-    const qOk =
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q);
-    return catOk && qOk;
+    const qOk = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
+    let fOk = true;
+    if (quickFilter === "bestseller") fOk = Boolean(item.bestseller);
+    else if (quickFilter === "under50") fOk = item.price <= 50;
+    else if (quickFilter === "chai") fOk = item.category.includes("चाय") || item.category.includes("नमकीन");
+    else if (quickFilter === "drinks") fOk = item.category.includes("Cold Drinks");
+    return catOk && qOk && fOk;
   });
 
   const list = document.getElementById("menu-list");
   if (!filtered.length) {
-    list.innerHTML = `<div class="order-card muted">कोई आइटम नहीं मिला।</div>`;
+    list.innerHTML = `<div class="order-card muted" style="text-align:center;padding:24px;">कोई आइटम नहीं मिला।</div>`;
     return;
   }
 
-  let html = "";
-  let lastCat = "";
+  // Group into Zomato-style collapsible category accordions
+  const groups = {};
   filtered.forEach((item) => {
-    if (activeCategory === "All" && item.category !== lastCat) {
-      html += `<div class="cat-heading">${item.category}</div>`;
-      lastCat = item.category;
-    }
-    const qty = getItemQty(item.id);
-    const outClass = item.in_stock ? "" : "out";
-    let actionHtml = `<span class="muted">Out of stock</span>`;
-    if (item.in_stock) {
-      if (qty > 0 && !item.customizable) {
-        actionHtml = `
-          <div class="qty-stepper">
-            <button onclick="changeSimpleQty(${item.id}, -1)">−</button>
-            <span>${qty}</span>
-            <button onclick="changeSimpleQty(${item.id}, 1)">+</button>
-          </div>`;
-      } else {
-        actionHtml = `<button class="add-btn" onclick="handleAdd(${item.id})">${qty > 0 ? `ADD (${qty})` : "ADD +"}</button>`;
-      }
-    }
-    html += `
-      <div class="menu-card ${outClass}">
-        <div class="menu-info">
-          <div class="badge-row">
-            <span class="veg-box"></span>
-            ${item.bestseller ? `<span class="bestseller-tag">★ Bestseller</span>` : ""}
-            <span class="muted">${item.rating} ★</span>
-          </div>
-          <div class="menu-name">${item.name}</div>
-          <div class="menu-price">₹${item.price}</div>
-          <div class="menu-desc">${item.category}</div>
-        </div>
-        <div class="menu-right">
-          <img src="${item.image_url}" alt="${item.name}" class="item-photo" loading="lazy" />
-          ${actionHtml}
-          ${item.customizable && item.in_stock ? `<span class="custom-hint">Customizable</span>` : ""}
-        </div>
-      </div>
-    `;
+    if (!groups[item.category]) groups[item.category] = [];
+    groups[item.category].push(item);
   });
-  list.innerHTML = html;
+
+  list.innerHTML = Object.entries(groups)
+    .map(([cat, items], gIdx) => {
+      const safeId = `cat-sec-${gIdx}`;
+      const rowsHtml = items
+        .map((item) => {
+          const qty = getItemQty(item.id);
+          const outClass = item.in_stock ? "" : "out";
+          let btnHtml = `<div class="z-add-btn" style="color:#9CA3AF;border-color:#D1D5DB;background:#F9FAFB">OUT</div>`;
+          if (item.in_stock) {
+            if (qty > 0 && !item.customizable) {
+              btnHtml = `
+                <div class="z-stepper">
+                  <button onclick="changeSimpleQty(${item.id}, -1)">−</button>
+                  <span>${qty}</span>
+                  <button onclick="changeSimpleQty(${item.id}, 1)">+</button>
+                </div>`;
+            } else {
+              btnHtml = `<button class="z-add-btn" onclick="handleAdd(${item.id})">${qty > 0 ? `ADD (${qty})` : "ADD +"}</button>`;
+            }
+          }
+          return `
+            <div class="z-dish-row ${outClass}">
+              <div class="z-dish-left">
+                <div class="z-dish-badges">
+                  <span class="veg-box"></span>
+                  ${item.bestseller ? `<span class="z-bestseller">★ Bestseller</span>` : ""}
+                </div>
+                <div class="z-dish-name">${item.name}</div>
+                <div class="z-dish-rating">★ ${item.rating}</div>
+                <div class="z-dish-price">₹${item.price}</div>
+                <div class="z-dish-desc">Freshly prepared at Baba Tea Stall</div>
+              </div>
+              <div class="z-dish-right">
+                <div class="z-photo-wrap">
+                  <img src="${item.image_url}" alt="${item.name}" loading="lazy" />
+                  ${btnHtml}
+                </div>
+                ${item.customizable && item.in_stock ? `<div class="z-custom-lbl">customisable</div>` : ""}
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      return `
+        <section class="z-cat-block" id="${safeId}" data-cat="${cat.replace(/"/g, "&quot;")}">
+          <button class="z-cat-header" onclick="this.parentElement.classList.toggle('collapsed')">
+            <span>${cat} (${items.length})</span>
+            <span class="z-cat-chevron">▾</span>
+          </button>
+          <div class="z-cat-body">${rowsHtml}</div>
+        </section>
+      `;
+    })
+    .join("");
+}
+
+function openMenuDrawer() {
+  const counts = {};
+  menuItems.forEach((m) => (counts[m.category] = (counts[m.category] || 0) + 1));
+  const list = document.getElementById("drawer-cat-list");
+  list.innerHTML = Object.entries(counts)
+    .map(
+      ([cat, cnt]) => `
+      <button class="z-drawer-item" onclick="jumpToCategory('${cat.replace(/'/g, "\\'")}')">
+        <span>${cat}</span>
+        <span class="z-drawer-cnt">${cnt}</span>
+      </button>
+    `
+    )
+    .join("");
+  document.getElementById("menu-drawer").classList.remove("hidden");
+}
+
+function closeMenuDrawer() {
+  document.getElementById("menu-drawer").classList.add("hidden");
+}
+
+function jumpToCategory(cat) {
+  closeMenuDrawer();
+  activeCategory = "All";
+  quickFilter = "all";
+  document.querySelectorAll(".z-filter-chip").forEach((b, i) => b.classList.toggle("active", i === 0));
+  renderMindCarousel();
+  renderMenu();
+  setTimeout(() => {
+    const el = [...document.querySelectorAll(".z-cat-block")].find((s) => s.dataset.cat === cat);
+    if (el) {
+      el.classList.remove("collapsed");
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, 60);
 }
 
 function getItemQty(id) {
@@ -245,7 +334,7 @@ function updateCartBar() {
     bar.classList.add("hidden");
     return;
   }
-  document.getElementById("cart-bar-count").textContent = `${totalQty} ITEM${totalQty > 1 ? "S" : ""}`;
+  document.getElementById("cart-bar-count").textContent = `${totalQty} item${totalQty > 1 ? "s" : ""} added`;
   document.getElementById("cart-bar-total").textContent = `₹${subtotal} • FREE Delivery`;
   bar.classList.remove("hidden");
 }
@@ -277,6 +366,13 @@ function payViaUpi() {
   window.location.href = upiLink;
 }
 
+function quickUpsellAdd(id) {
+  const item = menuItems.find((i) => i.id === id);
+  if (!item) return;
+  addToCart(item, "");
+  renderCartModal();
+}
+
 function renderCartModal() {
   const wrap = document.getElementById("cart-items-wrap");
   if (!cart.length) {
@@ -288,12 +384,15 @@ function renderCartModal() {
     .map(
       (c) => `
       <div class="cart-row">
-        <div>
-          <div style="font-weight:700;font-size:13.5px">${c.name}</div>
-          ${c.note ? `<div class="muted" style="font-size:11px">${c.note}</div>` : ""}
-          <div class="muted" style="font-size:12px">₹${c.price} × ${c.qty} = ₹${c.price * c.qty}</div>
+        <div style="flex:1">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="veg-box" style="width:12px;height:12px"></span>
+            <span style="font-weight:800;font-size:13.5px">${c.name}</span>
+          </div>
+          ${c.note ? `<div class="muted" style="font-size:11px;margin-left:18px">${c.note}</div>` : ""}
+          <div class="muted" style="font-size:12px;margin-left:18px">₹${c.price} × ${c.qty} = <strong>₹${c.price * c.qty}</strong></div>
         </div>
-        <div class="qty-stepper" style="margin-top:0">
+        <div class="cart-stepper">
           <button onclick="changeCartKeyQty('${c.key.replace(/'/g, "\\'")}', -1)">−</button>
           <span>${c.qty}</span>
           <button onclick="changeCartKeyQty('${c.key.replace(/'/g, "\\'")}', 1)">+</button>
@@ -303,11 +402,32 @@ function renderCartModal() {
     )
     .join("");
 
+  // Upsell strip (Chai, Cold Drink, Pani bottle, Maggi)
+  const upsells = menuItems
+    .filter((m) => m.in_stock && ["कुल्हड़ चाय", "स्पेशल चाय", "Pani bottle", "🥤 Thums Up (500 ml)", "तवा रोटी"].includes(m.name))
+    .slice(0, 5);
+  document.getElementById("upsell-strip").innerHTML = upsells
+    .map(
+      (u) => `
+      <div class="z-upsell-card">
+        <img src="${u.image_url}" alt="${u.name}" />
+        <div class="z-upsell-name">${u.name}</div>
+        <div class="z-upsell-foot">
+          <span style="font-size:12px;font-weight:800">₹${u.price}</span>
+          <button class="z-upsell-add" onclick="quickUpsellAdd(${u.id})">ADD +</button>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
   const total = getCartTotal();
   document.getElementById("bill-box").innerHTML = `
+    <div class="z-opt-title">Bill Summary</div>
     <div class="bill-line"><span>Item Total</span><span>₹${total}</span></div>
-    <div class="bill-line"><span>Delivery Charges</span><span style="color:#16a34a;font-weight:700">FREE</span></div>
-    <div class="bill-total"><span>To Pay</span><span>₹${total}</span></div>
+    <div class="bill-line"><span>Delivery Partner Fee</span><span><s style="color:#9CA3AF">₹30</s> <strong style="color:#24963F">FREE</strong></span></div>
+    <div class="bill-line"><span>Platform Fee</span><span style="color:#24963F;font-weight:700">₹0</span></div>
+    <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>
   `;
 }
 
@@ -375,7 +495,7 @@ async function placeOrder(sendWhatsapp) {
 function renderTracker() {
   const wrap = document.getElementById("tracker-list");
   if (!orders.length) {
-    wrap.innerHTML = `<div class="order-card muted">अभी तक कोई ऑर्डर नहीं हुआ है। Order टैब से आइटम चुनें!</div>`;
+    wrap.innerHTML = `<div class="order-card muted">अभी तक कोई ऑर्डर नहीं हुआ है। Delivery टैब से आइटम चुनें!</div>`;
     return;
   }
   const steps = ["Placed", "Preparing", "Ready", "Delivered"];
@@ -428,9 +548,9 @@ function renderKitchenOrders() {
           <div class="muted">${o.order_mode} • ${o.table_or_address} • ₹${o.total}</div>
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
-            <button class="btn-ghost" onclick="setOrderStatus(${o.id}, 'Preparing')">Preparing</button>
-            <button class="btn-ghost" onclick="setOrderStatus(${o.id}, 'Ready')">Ready</button>
-            <button class="btn-ghost" onclick="setOrderStatus(${o.id}, 'Delivered')">Delivered</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">Preparing</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">Ready</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">Delivered</button>
           </div>
         </div>
       `;
@@ -447,11 +567,11 @@ function renderKitchenMenu() {
         <div style="display:flex;align-items:center;gap:10px">
           <img src="${m.image_url}" alt="${m.name}" class="kitchen-thumb" loading="lazy" />
           <div>
-            <div style="font-weight:700;font-size:13.5px">${m.name}</div>
+            <div style="font-weight:800;font-size:13.5px">${m.name}</div>
             <div class="muted">₹${m.price} • ${m.category}</div>
           </div>
         </div>
-        <button class="btn-ghost" onclick="toggleStock(${m.id}, ${m.in_stock ? 0 : 1})">
+        <button class="z-ghost-btn" onclick="toggleStock(${m.id}, ${m.in_stock ? 0 : 1})">
           ${m.in_stock ? "✅ In Stock" : "❌ Out"}
         </button>
       </div>

@@ -2,20 +2,22 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <meta name="theme-color" content="#e23744" />
-  <title>Baba Tea Stall — Online Order</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#E23744" />
+  <title>Baba Tea Stall — Order Food Online</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./images/baba-tea-icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Splash Screen on App Open -->
+  <!-- Zomato-Style Splash Screen -->
   <div id="splash-screen" class="splash-screen">
     <div class="splash-center">
-      <img src="./images/baba-tea-icon-192.png" alt="Baba Tea Stall" class="splash-img" onerror="this.style.display='none'" />
+      <div class="splash-logo-wrap">
+        <img src="./images/baba-tea-icon-192.png" alt="Baba Tea Stall" class="splash-img" onerror="this.style.display='none'" />
+      </div>
       <h1 class="splash-title">Baba Tea Stall</h1>
-      <p class="splash-sub">चाय • दाल-सब्ज़ी • पराठा • फास्ट फूड • Cold Drinks</p>
+      <p class="splash-tagline">100% Pure Veg • Fast Free Delivery</p>
     </div>
     <div class="splash-powered">
       <span>Powered by</span>
@@ -24,136 +26,236 @@
   </div>
 
   <div class="app-shell">
-    <!-- Top App Header -->
-    <header class="app-header">
-      <div class="header-top">
-        <div class="brand-block">
-          <img src="./images/baba-tea-icon-192.png" alt="Logo" class="brand-logo-img" />
+    <!-- ZOMATO TOP LOCATION HEADER -->
+    <header class="z-topbar">
+      <div class="z-loc-row">
+        <div class="z-loc-left">
+          <span class="z-pin">📍</span>
           <div>
-            <div class="brand-name">Baba Tea Stall</div>
-            <div class="brand-meta">
-              <span class="dot-live"></span> Open Now • 64 Items • FREE Delivery
-            </div>
+            <div class="z-loc-title">Baba Tea Stall <span class="z-caret">▾</span></div>
+            <div class="z-loc-sub">Indore • Free Delivery • Open Now</div>
           </div>
         </div>
-        <div class="mode-tabs">
-          <button id="tab-customer" class="mode-tab active" onclick="switchView('customer')">Order</button>
-          <button id="tab-tracker" class="mode-tab" onclick="switchView('tracker')">Track</button>
-          <button id="tab-kitchen" class="mode-tab" onclick="switchView('kitchen')">Kitchen</button>
+        <div class="z-top-right">
+          <button class="z-veg-pill active" id="veg-badge" title="100% Pure Veg Kitchen">
+            <span class="z-veg-dot"></span> PURE VEG
+          </button>
         </div>
       </div>
 
-      <!-- Order Type Bar (Zomato-style) -->
-      <div id="customer-controls">
-        <div class="service-pills">
-          <button class="service-pill active" data-mode="Delivery" onclick="setOrderMode('Delivery')">🛵 FREE Delivery</button>
-          <button class="service-pill" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dine-In</button>
-          <button class="service-pill" data-mode="Takeaway" onclick="setOrderMode('Takeaway')">🛍️ Takeaway</button>
-        </div>
-
-        <div class="search-wrap">
-          <span class="search-icon">🔍</span>
-          <input id="search-input" type="text" placeholder="Search दाल, पनीर, चाय, मैगी, पराठा, Cold Drinks..." oninput="renderMenu()" />
-        </div>
-
-        <div class="promo-banner">
-          <span>🎉 खुशखबरी! सभी ऑर्डर पर <strong>Delivery बिल्कुल FREE</strong> है</span>
-          <span class="rating-pill">4.9 ★</span>
+      <!-- Zomato Search Bar -->
+      <div id="z-search-section">
+        <div class="z-search-bar">
+          <span class="z-search-ic">🔍</span>
+          <input id="search-input" type="text" placeholder="Search 'कुल्हड़ चाय', 'पनीर', 'दाल', 'मैगी'..." oninput="renderMenu()" />
+          <button id="clear-search" class="z-clear-btn hidden" onclick="clearSearch()">✕</button>
         </div>
       </div>
     </header>
 
-    <!-- CUSTOMER VIEW -->
+    <!-- MAIN VIEW: ORDER (ZOMATO RESTAURANT + HOME EXPERIENCE) -->
     <main id="view-customer" class="main-content">
-      <div id="category-bar" class="category-bar"></div>
-      <div id="menu-list" class="menu-list"></div>
+      <!-- Restaurant Hero Card (Zomato Style) -->
+      <section class="z-rest-card">
+        <div class="z-rest-top">
+          <div>
+            <div class="z-rest-name">Baba Tea Stall</div>
+            <div class="z-rest-cuisines">North Indian • Chai • Fast Food • Beverages</div>
+            <div class="z-rest-meta">
+              <span>⚡ 20–25 mins</span>
+              <span>•</span>
+              <span class="z-free-txt">FREE Delivery</span>
+              <span>•</span>
+              <span>64 Items</span>
+            </div>
+          </div>
+          <div class="z-rating-box">
+            <div class="z-rating-top">4.9 ★</div>
+            <div class="z-rating-bot">1.2K+ ratings</div>
+          </div>
+        </div>
+
+        <!-- Zomato Offer Strip -->
+        <div class="z-offers-strip">
+          <div class="z-offer-chip">
+            <span class="z-offer-ic">🏷️</span>
+            <div>
+              <div class="z-offer-title">FREE DELIVERY</div>
+              <div class="z-offer-sub">On all orders • No min cart</div>
+            </div>
+          </div>
+          <div class="z-offer-chip blue">
+            <span class="z-offer-ic">⚡</span>
+            <div>
+              <div class="z-offer-title">INSTANT UPI / CASH</div>
+              <div class="z-offer-sub">Paytm QR & WhatsApp Order</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Order Mode Segmented Control -->
+        <div class="z-mode-bar">
+          <button class="z-mode-btn active" data-mode="Delivery" onclick="setOrderMode('Delivery')">🛵 Delivery</button>
+          <button class="z-mode-btn" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dining</button>
+          <button class="z-mode-btn" data-mode="Takeaway" onclick="setOrderMode('Takeaway')">🛍️ Takeaway</button>
+        </div>
+      </section>
+
+      <!-- "What's on your mind?" Circular Category Carousel -->
+      <section class="z-mind-section">
+        <div class="z-section-label">WHAT'S ON YOUR MIND?</div>
+        <div id="mind-carousel" class="z-mind-carousel"></div>
+      </section>
+
+      <!-- Zomato Sticky Filter Chips -->
+      <div class="z-filter-bar" id="filter-bar">
+        <button class="z-filter-chip active" data-filter="all" onclick="setQuickFilter('all', this)">All (64)</button>
+        <button class="z-filter-chip" data-filter="bestseller" onclick="setQuickFilter('bestseller', this)">★ Bestseller</button>
+        <button class="z-filter-chip" data-filter="under50" onclick="setQuickFilter('under50', this)">Under ₹50</button>
+        <button class="z-filter-chip" data-filter="chai" onclick="setQuickFilter('chai', this)">☕ Chai & Snacks</button>
+        <button class="z-filter-chip" data-filter="drinks" onclick="setQuickFilter('drinks', this)">🥤 Cold Drinks</button>
+      </div>
+
+      <!-- Zomato Collapsible Menu Accordions -->
+      <div id="menu-list" class="z-menu-list"></div>
+
+      <!-- FSSAI & Store Footer Note (Like real Zomato bottom of menu) -->
+      <div class="z-menu-footer">
+        <div class="z-fssai">100% Pure Veg Kitchen • Freshly Prepared</div>
+        <div class="z-menu-footer-sub">Baba Tea Stall • All prices are inclusive • Free Delivery</div>
+      </div>
     </main>
 
     <!-- LIVE ORDER TRACKER VIEW -->
     <main id="view-tracker" class="main-content hidden">
-      <div class="section-head">
-        <h2>Live Order Tracking</h2>
-        <button class="btn-ghost" onclick="loadOrders()">↻ Refresh</button>
+      <div class="z-page-head">
+        <h2>Your Orders & Live Tracking</h2>
+        <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
       </div>
-      <div id="tracker-list" class="tracker-list"></div>
+      <div id="tracker-list" class="z-card-stack"></div>
     </main>
 
     <!-- KITCHEN / ADMIN PANEL VIEW -->
     <main id="view-kitchen" class="main-content hidden">
-      <div class="kitchen-stats" id="kitchen-stats"></div>
-      <div class="section-head">
-        <h2>Incoming Orders</h2>
-        <button class="btn-ghost" onclick="loadOrders()">↻ Refresh</button>
+      <div class="z-page-head">
+        <h2>Kitchen Partner Dashboard</h2>
+        <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
       </div>
-      <div id="kitchen-orders" class="kitchen-orders"></div>
-
-      <div class="section-head" style="margin-top: 20px;">
-        <h2>Menu Stock Control (64 Items)</h2>
-      </div>
-      <div id="kitchen-menu" class="kitchen-menu"></div>
+      <div class="z-stats-grid" id="kitchen-stats"></div>
+      <div class="z-sub-head">Incoming Orders</div>
+      <div id="kitchen-orders" class="z-card-stack"></div>
+      <div class="z-sub-head" style="margin-top:18px;">Menu Stock Control (64 Items)</div>
+      <div id="kitchen-menu" class="z-card-stack"></div>
     </main>
 
-    <!-- Floating Zomato Cart Bar -->
-    <div id="cart-bar" class="cart-bar hidden" onclick="openCartModal()">
-      <div class="cart-bar-left">
-        <span id="cart-bar-count" class="cart-count">0 ITEMS</span>
-        <span id="cart-bar-total" class="cart-total">₹0 • FREE Delivery</span>
+    <!-- Zomato Floating Black MENU Book FAB -->
+    <button id="menu-fab" class="z-menu-fab" onclick="openMenuDrawer()">
+      <span class="z-fab-ic">📖</span>
+      <span>MENU</span>
+    </button>
+
+    <!-- Zomato Floating Red Cart Strip -->
+    <div id="cart-bar" class="z-cart-bar hidden" onclick="openCartModal()">
+      <div class="z-cart-left">
+        <div id="cart-bar-count" class="z-cart-count">0 items added</div>
+        <div id="cart-bar-total" class="z-cart-total">₹0 • FREE Delivery</div>
       </div>
-      <div class="cart-bar-right">View Cart →</div>
+      <div class="z-cart-cta">View Cart ▸</div>
     </div>
 
-    <!-- Persistent Bottom Branding -->
-    <footer class="powered-footer">
-      Powered by <strong>Depioro Tech</strong>
-    </footer>
+    <!-- Zomato Bottom Navigation Bar + Powered by Depioro Tech -->
+    <div class="z-bottom-wrap">
+      <nav class="z-bottom-nav">
+        <button id="tab-customer" class="z-nav-btn active" onclick="switchView('customer')">
+          <span class="z-nav-ic">🛵</span>
+          <span>Delivery</span>
+        </button>
+        <button id="tab-tracker" class="z-nav-btn" onclick="switchView('tracker')">
+          <span class="z-nav-ic">📦</span>
+          <span>Orders</span>
+        </button>
+        <button id="tab-kitchen" class="z-nav-btn" onclick="switchView('kitchen')">
+          <span class="z-nav-ic">👨‍🍳</span>
+          <span>Kitchen</span>
+        </button>
+      </nav>
+      <div class="powered-footer">
+        Powered by <strong>Depioro Tech</strong>
+      </div>
+    </div>
   </div>
 
-  <!-- Customization Modal (for Chai) -->
-  <div id="custom-modal" class="modal-backdrop hidden" onclick="closeCustomModal(event)">
+  <!-- Zomato Quick Menu Jump Drawer -->
+  <div id="menu-drawer" class="modal-backdrop hidden" onclick="closeMenuDrawer()">
+    <div class="z-drawer-sheet" onclick="event.stopPropagation()">
+      <div class="z-drawer-head">
+        <span>Menu Categories</span>
+        <button class="close-btn" onclick="closeMenuDrawer()">✕</button>
+      </div>
+      <div id="drawer-cat-list" class="z-drawer-list"></div>
+    </div>
+  </div>
+
+  <!-- Zomato Customization Bottom Sheet -->
+  <div id="custom-modal" class="modal-backdrop hidden" onclick="closeCustomModal()">
     <div class="modal-sheet" onclick="event.stopPropagation()">
       <div class="modal-head">
         <div>
-          <h3 id="custom-item-name">Customize Chai</h3>
+          <div class="z-sheet-tag">CUSTOMIZE AS PER YOUR TASTE</div>
+          <h3 id="custom-item-name">स्पेशल चाय</h3>
           <p id="custom-item-price" class="muted">₹15</p>
         </div>
         <button class="close-btn" onclick="closeCustomModal()">✕</button>
       </div>
-      <div class="custom-group">
-        <label class="custom-label">Sugar Level (चीनी)</label>
+      <div class="z-opt-card">
+        <div class="z-opt-title">Sugar Level (चीनी)</div>
         <div class="chip-row" id="opt-sugar">
           <button class="chip active" onclick="selectChip(this, 'sugar', 'Normal Sugar')">Normal</button>
           <button class="chip" onclick="selectChip(this, 'sugar', 'Less Sugar')">कम चीनी</button>
           <button class="chip" onclick="selectChip(this, 'sugar', 'No Sugar')">बिना चीनी</button>
         </div>
       </div>
-      <div class="custom-group">
-        <label class="custom-label">Preference</label>
+      <div class="z-opt-card">
+        <div class="z-opt-title">Brew Style</div>
         <div class="chip-row" id="opt-addon">
           <button class="chip active" onclick="selectChip(this, 'addon', 'Standard')">Standard</button>
           <button class="chip" onclick="selectChip(this, 'addon', 'Extra Adrak')">Extra Adrak</button>
           <button class="chip" onclick="selectChip(this, 'addon', 'Kadak Chai')">कड़क चाय</button>
         </div>
       </div>
-      <button class="btn-primary full-btn" onclick="confirmCustomAdd()">Add to Cart</button>
+      <button class="z-primary-btn full-btn" onclick="confirmCustomAdd()">Add item to cart</button>
     </div>
   </div>
 
-  <!-- Cart & Checkout Modal -->
-  <div id="cart-modal" class="modal-backdrop hidden" onclick="closeCartModal(event)">
+  <!-- Zomato Checkout Bottom Sheet -->
+  <div id="cart-modal" class="modal-backdrop hidden" onclick="closeCartModal()">
     <div class="modal-sheet tall" onclick="event.stopPropagation()">
       <div class="modal-head">
-        <h3>Your Order Cart</h3>
+        <div>
+          <h3>Baba Tea Stall</h3>
+          <div class="z-eta-pill">⚡ Delivery in 20–25 mins • FREE</div>
+        </div>
         <button class="close-btn" onclick="closeCartModal()">✕</button>
       </div>
-      <div id="cart-items-wrap" class="cart-items-wrap"></div>
 
-      <div class="bill-box" id="bill-box"></div>
+      <div id="cart-items-wrap" class="z-cart-list"></div>
 
-      <div class="checkout-form">
-        <input id="cust-name" type="text" placeholder="आपका नाम (Your Name)" />
+      <!-- Zomato "Complete your meal" upsell strip -->
+      <div class="z-upsell-wrap">
+        <div class="z-upsell-title">COMPLETE YOUR MEAL WITH</div>
+        <div id="upsell-strip" class="z-upsell-strip"></div>
+      </div>
+
+      <!-- Zomato Bill Summary -->
+      <div class="z-bill-card" id="bill-box"></div>
+
+      <!-- Customer Details -->
+      <div class="z-form-card">
+        <div class="z-opt-title">Delivery / Order Details</div>
+        <input id="cust-name" type="text" placeholder="आपका नाम (Full Name)" />
         <input id="cust-phone" type="tel" placeholder="मोबाइल नंबर (Phone Number)" />
         <input id="cust-loc" type="text" placeholder="डिलीवरी पता / लोकेशन" />
-        <div class="chip-row" id="pay-methods">
+        <div class="chip-row" id="pay-methods" style="margin-top:4px;">
           <button class="chip active" onclick="selectPay(this, 'UPI')">Paytm / UPI QR</button>
           <button class="chip" onclick="selectPay(this, 'Cash')">Cash on Delivery</button>
         </div>
@@ -162,12 +264,12 @@
       <div id="upi-box" class="upi-box">
         <img src="./images/upi_qr.jpg" alt="Paytm UPI QR Code" class="upi-qr-img" />
         <div class="upi-id">UPI ID: <strong>paytm.s20zz3s@pty</strong></div>
-        <button type="button" class="btn-outline full-btn" onclick="payViaUpi()">💸 Pay via UPI App</button>
+        <button type="button" class="z-outline-btn full-btn" onclick="payViaUpi()">💸 Pay via UPI App</button>
       </div>
 
       <div class="checkout-actions">
-        <button id="place-order-btn" class="btn-primary full-btn" onclick="placeOrder(false)">✅ Confirm Order (Live Track)</button>
-        <button type="button" class="btn-whatsapp full-btn" onclick="placeOrder(true)">📲 Confirm & Send on WhatsApp</button>
+        <button id="place-order-btn" class="z-primary-btn full-btn" onclick="placeOrder(false)">Place Order • Live Track ▸</button>
+        <button type="button" class="z-wa-btn full-btn" onclick="placeOrder(true)">📲 Place Order & Send on WhatsApp</button>
       </div>
     </div>
   </div>
