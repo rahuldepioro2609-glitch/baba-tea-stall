@@ -137,15 +137,29 @@
 
     <!-- KITCHEN / ADMIN PANEL VIEW -->
     <main id="view-kitchen" class="main-content hidden">
-      <div class="z-page-head">
-        <h2>Kitchen Partner Dashboard</h2>
-        <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
+      <div id="kitchen-lock-box" class="order-card" style="text-align:center;padding:24px 16px;">
+        <div style="font-size:34px;margin-bottom:6px;">🔐</div>
+        <h2 style="font-size:17px;font-weight:900;margin-bottom:4px;">Kitchen Staff Login</h2>
+        <p class="muted" style="margin-bottom:14px;">Orders aur stock manage karne ke liye Kitchen PIN darj karein</p>
+        <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" style="width:100%;max-width:240px;padding:10px 12px;border:1px solid #D1D5DB;border-radius:10px;font-size:15px;text-align:center;letter-spacing:3px;margin-bottom:10px;" onkeydown="if(event.key==='Enter') unlockKitchen()" />
+        <div id="kitchen-pin-err" class="muted" style="color:#E23744;font-weight:700;margin-bottom:8px;"></div>
+        <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Kitchen Panel</button>
       </div>
-      <div class="z-stats-grid" id="kitchen-stats"></div>
-      <div class="z-sub-head">Incoming Orders</div>
-      <div id="kitchen-orders" class="z-card-stack"></div>
-      <div class="z-sub-head" style="margin-top:18px;">Menu Stock Control (64 Items)</div>
-      <div id="kitchen-menu" class="z-card-stack"></div>
+
+      <div id="kitchen-content" class="hidden">
+        <div class="z-page-head">
+          <h2>Kitchen Partner Dashboard</h2>
+          <div style="display:flex;gap:6px;">
+            <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
+            <button class="z-ghost-btn" onclick="lockKitchen()">🔒 Lock</button>
+          </div>
+        </div>
+        <div class="z-stats-grid" id="kitchen-stats"></div>
+        <div class="z-sub-head">Incoming Orders</div>
+        <div id="kitchen-orders" class="z-card-stack"></div>
+        <div class="z-sub-head" style="margin-top:18px;">Menu Stock Control (64 Items)</div>
+        <div id="kitchen-menu" class="z-card-stack"></div>
+      </div>
     </main>
 
     <!-- Zomato Floating Black MENU Book FAB -->

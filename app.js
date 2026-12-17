@@ -11,6 +11,53 @@ let apiMode = false;
 
 const LS_ORDERS_KEY = "baba_tea_orders_v1";
 const LS_STOCK_KEY = "baba_tea_stock_v1";
+const SS_KITCHEN_PIN = "baba_tea_kitchen_pin";
+let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
+
+function updateKitchenLockUI() {
+  const locked = !kitchenPin;
+  const lockBox = document.getElementById("kitchen-lock-box");
+  const content = document.getElementById("kitchen-content");
+  if (lockBox && content) {
+    lockBox.classList.toggle("hidden", !locked);
+    content.classList.toggle("hidden", locked);
+  }
+}
+
+async function unlockKitchen() {
+  const inp = document.getElementById("kitchen-pin-input");
+  const err = document.getElementById("kitchen-pin-err");
+  const pin = (inp.value || "").trim();
+  err.textContent = "";
+  if (!pin) {
+    err.textContent = "Please enter PIN";
+    return;
+  }
+  if (apiMode) {
+    const res = await fetch("./api/kitchen/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    if (!res.ok) {
+      err.textContent = "Galat PIN — dobara try karein";
+      return;
+    }
+  } else if (pin !== "1234") {
+    err.textContent = "Galat PIN (default: 1234)";
+    return;
+  }
+  kitchenPin = pin;
+  sessionStorage.setItem(SS_KITCHEN_PIN, pin);
+  inp.value = "";
+  updateKitchenLockUI();
+}
+
+function lockKitchen() {
+  kitchenPin = "";
+  sessionStorage.removeItem(SS_KITCHEN_PIN);
+  updateKitchenLockUI();
+}
 
 window.addEventListener("DOMContentLoaded", async () => {
   setTimeout(() => {
@@ -18,6 +65,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (splash) splash.classList.add("fade-out");
   }, 1400);
 
+  updateKitchenLockUI();
   await loadMenu();
   await loadOrders();
   setInterval(loadOrders, 5000);
@@ -77,6 +125,7 @@ function switchView(view) {
   });
   document.getElementById("z-search-section").classList.toggle("hidden", view !== "customer");
   document.getElementById("menu-fab").classList.toggle("hidden", view !== "customer");
+  if (view === "kitchen") updateKitchenLockUI();
   updateCartBar();
 }
 
@@ -582,11 +631,12 @@ function renderKitchenMenu() {
 
 async function setOrderStatus(id, status) {
   if (apiMode) {
-    await fetch("./api/orders/status", {
+    const res = await fetch("./api/orders/status", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
       body: JSON.stringify({ id, status }),
     });
+    if (res.status === 401) { lockKitchen(); return; }
   } else {
     const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
     const target = localOrders.find((o) => o.id === id);
@@ -598,11 +648,12 @@ async function setOrderStatus(id, status) {
 
 async function toggleStock(id, inStock) {
   if (apiMode) {
-    await fetch("./api/menu/toggle", {
+    const res = await fetch("./api/menu/toggle", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
       body: JSON.stringify({ id, in_stock: Boolean(inStock) }),
     });
+    if (res.status === 401) { lockKitchen(); return; }
   } else {
     const stockMap = JSON.parse(localStorage.getItem(LS_STOCK_KEY) || "{}");
     stockMap[id] = inStock ? 1 : 0;
