@@ -6,13 +6,28 @@ let quickFilter = "all";
 let orderMode = "Delivery";
 let paymentMethod = "UPI";
 let customTarget = null;
+let detailTarget = null;
 let customState = { sugar: "Normal Sugar", addon: "Standard" };
 let apiMode = false;
+let toastTimer = null;
 
 const LS_ORDERS_KEY = "baba_tea_orders_v1";
 const LS_STOCK_KEY = "baba_tea_stock_v1";
+const LS_SAVED_KEY = "baba_tea_saved_v1";
+const LS_AREA_KEY = "baba_tea_area_v1";
 const SS_KITCHEN_PIN = "baba_tea_kitchen_pin";
+
 let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
+let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
+
+function showToast(msg) {
+  const el = document.getElementById("z-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 2000);
+}
 
 function updateKitchenLockUI() {
   const locked = !kitchenPin;
@@ -51,6 +66,7 @@ async function unlockKitchen() {
   sessionStorage.setItem(SS_KITCHEN_PIN, pin);
   inp.value = "";
   updateKitchenLockUI();
+  showToast("🔓 Kitchen Partner Unlocked");
 }
 
 function lockKitchen() {
@@ -59,12 +75,37 @@ function lockKitchen() {
   updateKitchenLockUI();
 }
 
+/* Location Picker */
+function initArea() {
+  const saved = localStorage.getItem(LS_AREA_KEY);
+  if (saved) {
+    document.getElementById("selected-area").textContent = saved.split(",")[0];
+    document.getElementById("selected-sub").textContent = saved + " • Free Delivery";
+    const locInp = document.getElementById("cust-loc");
+    if (locInp && !locInp.value) locInp.value = saved;
+  }
+}
+function openLocationModal() { document.getElementById("location-modal").classList.remove("hidden"); }
+function closeLocationModal() { document.getElementById("location-modal").classList.add("hidden"); }
+function pickArea(area) {
+  localStorage.setItem(LS_AREA_KEY, area);
+  initArea();
+  closeLocationModal();
+  showToast("📍 Location set: " + area.split(",")[0]);
+}
+function saveCustomArea() {
+  const val = (document.getElementById("custom-area-input").value || "").trim();
+  if (!val) return;
+  pickArea(val);
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   setTimeout(() => {
     const splash = document.getElementById("splash-screen");
     if (splash) splash.classList.add("fade-out");
   }, 1400);
 
+  initArea();
   updateKitchenLockUI();
   await loadMenu();
   await loadOrders();
@@ -80,6 +121,7 @@ async function loadMenu() {
         apiMode = true;
         menuItems = data.items;
         renderMindCarousel();
+        renderTopPicks();
         renderMenu();
         renderKitchenMenu();
         return;
@@ -96,6 +138,7 @@ async function loadMenu() {
     in_stock: stockMap[it.id] !== undefined ? stockMap[it.id] : it.in_stock,
   }));
   renderMindCarousel();
+  renderTopPicks();
   renderMenu();
   renderKitchenMenu();
 }
@@ -171,6 +214,34 @@ function renderMindCarousel() {
     .join("");
 }
 
+function renderTopPicks() {
+  const picks = menuItems.filter((m) => m.bestseller && m.in_stock).slice(0, 8);
+  const wrap = document.getElementById("toppicks-carousel");
+  if (!picks.length) {
+    document.getElementById("toppicks-section").classList.add("hidden");
+    return;
+  }
+  wrap.innerHTML = picks
+    .map(
+      (p) => `
+      <div class="z-pick-card" onclick="openDishDetail(${p.id})">
+        <img src="${p.image_url}" alt="${p.name}" loading="lazy" />
+        <div class="z-pick-overlay">
+          <span class="z-pick-badge">★ ${p.rating}</span>
+          <div>
+            <div class="z-pick-name">${p.name}</div>
+            <div class="z-pick-foot">
+              <span class="z-pick-price">₹${p.price}</span>
+              <button class="z-pick-add" onclick="event.stopPropagation(); handleAdd(${p.id})">ADD +</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
 function selectCategory(cat) {
   activeCategory = cat;
   renderMindCarousel();
@@ -184,6 +255,30 @@ function setQuickFilter(filter, btn) {
   renderMenu();
 }
 
+function toggleSave(id, ev) {
+  if (ev) ev.stopPropagation();
+  if (savedIds.has(id)) {
+    savedIds.delete(id);
+    showToast("Removed from Saved");
+  } else {
+    savedIds.add(id);
+    showToast("❤️ Saved to Favourites");
+  }
+  localStorage.setItem(LS_SAVED_KEY, JSON.stringify([...savedIds]));
+  renderMenu();
+}
+
+function shareDish(name, price, ev) {
+  if (ev) ev.stopPropagation();
+  const text = `${name} — ₹${price} at Baba Tea Stall (Free Delivery)!`;
+  if (navigator.share) {
+    navigator.share({ title: "Baba Tea Stall", text }).catch(() => {});
+  } else {
+    navigator.clipboard?.writeText(text).catch(() => {});
+    showToast("🔗 Dish copied to share!");
+  }
+}
+
 function renderMenu() {
   const input = document.getElementById("search-input");
   const q = (input.value || "").trim().toLowerCase();
@@ -195,6 +290,7 @@ function renderMenu() {
     let fOk = true;
     if (quickFilter === "bestseller") fOk = Boolean(item.bestseller);
     else if (quickFilter === "under50") fOk = item.price <= 50;
+    else if (quickFilter === "saved") fOk = savedIds.has(item.id);
     else if (quickFilter === "chai") fOk = item.category.includes("चाय") || item.category.includes("नमकीन");
     else if (quickFilter === "drinks") fOk = item.category.includes("Cold Drinks");
     return catOk && qOk && fOk;
@@ -206,7 +302,6 @@ function renderMenu() {
     return;
   }
 
-  // Group into Zomato-style collapsible category accordions
   const groups = {};
   filtered.forEach((item) => {
     if (!groups[item.category]) groups[item.category] = [];
@@ -220,6 +315,7 @@ function renderMenu() {
         .map((item) => {
           const qty = getItemQty(item.id);
           const outClass = item.in_stock ? "" : "out";
+          const isSaved = savedIds.has(item.id);
           let btnHtml = `<div class="z-add-btn" style="color:#9CA3AF;border-color:#D1D5DB;background:#F9FAFB">OUT</div>`;
           if (item.in_stock) {
             if (qty > 0 && !item.customizable) {
@@ -240,14 +336,17 @@ function renderMenu() {
                   <span class="veg-box"></span>
                   ${item.bestseller ? `<span class="z-bestseller">★ Bestseller</span>` : ""}
                 </div>
-                <div class="z-dish-name">${item.name}</div>
+                <div class="z-dish-name" onclick="openDishDetail(${item.id})">${item.name}</div>
                 <div class="z-dish-rating">★ ${item.rating}</div>
                 <div class="z-dish-price">₹${item.price}</div>
-                <div class="z-dish-desc">Freshly prepared at Baba Tea Stall</div>
+                <div class="z-dish-actions-mini">
+                  <button class="z-mini-ic ${isSaved ? "saved" : ""}" onclick="toggleSave(${item.id}, event)" title="Save">${isSaved ? "❤️" : "🤍"}</button>
+                  <button class="z-mini-ic" onclick="shareDish('${item.name.replace(/'/g, "\\'")}', ${item.price}, event)" title="Share">↗</button>
+                </div>
               </div>
               <div class="z-dish-right">
                 <div class="z-photo-wrap">
-                  <img src="${item.image_url}" alt="${item.name}" loading="lazy" />
+                  <img src="${item.image_url}" alt="${item.name}" loading="lazy" onclick="openDishDetail(${item.id})" />
                   ${btnHtml}
                 </div>
                 ${item.customizable && item.in_stock ? `<div class="z-custom-lbl">customisable</div>` : ""}
@@ -270,6 +369,31 @@ function renderMenu() {
     .join("");
 }
 
+/* Dish Detail Sheet */
+function openDishDetail(id) {
+  const item = menuItems.find((m) => m.id === id);
+  if (!item) return;
+  detailTarget = item;
+  document.getElementById("detail-img").src = item.image_url;
+  document.getElementById("detail-name").textContent = item.name;
+  document.getElementById("detail-price").textContent = `₹${item.price}`;
+  document.getElementById("detail-rating").textContent = `★ ${item.rating}`;
+  document.getElementById("detail-bestseller").classList.toggle("hidden", !item.bestseller);
+  document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Baba Tea Stall with FREE delivery.`;
+  const btn = document.getElementById("detail-add-btn");
+  btn.textContent = item.in_stock ? `Add item — ₹${item.price}` : "Currently Out of Stock";
+  btn.disabled = !item.in_stock;
+  document.getElementById("detail-modal").classList.remove("hidden");
+}
+function closeDetailModal() { document.getElementById("detail-modal").classList.add("hidden"); detailTarget = null; }
+function addFromDetail() {
+  if (!detailTarget || !detailTarget.in_stock) return;
+  const id = detailTarget.id;
+  closeDetailModal();
+  handleAdd(id);
+}
+
+/* Menu Jump Drawer */
 function openMenuDrawer() {
   const counts = {};
   menuItems.forEach((m) => (counts[m.category] = (counts[m.category] || 0) + 1));
@@ -286,10 +410,7 @@ function openMenuDrawer() {
     .join("");
   document.getElementById("menu-drawer").classList.remove("hidden");
 }
-
-function closeMenuDrawer() {
-  document.getElementById("menu-drawer").classList.add("hidden");
-}
+function closeMenuDrawer() { document.getElementById("menu-drawer").classList.add("hidden"); }
 
 function jumpToCategory(cat) {
   closeMenuDrawer();
@@ -307,9 +428,7 @@ function jumpToCategory(cat) {
   }, 60);
 }
 
-function getItemQty(id) {
-  return cart.filter((c) => c.id === id).reduce((s, c) => s + c.qty, 0);
-}
+function getItemQty(id) { return cart.filter((c) => c.id === id).reduce((s, c) => s + c.qty, 0); }
 
 function handleAdd(id) {
   const item = menuItems.find((i) => i.id === id);
@@ -333,24 +452,20 @@ function selectChip(btn, group, val) {
   if (group === "sugar") customState.sugar = val;
   if (group === "addon") customState.addon = val;
 }
-
 function confirmCustomAdd() {
   if (!customTarget) return;
   const note = `${customState.sugar}, ${customState.addon}`;
   addToCart(customTarget, note);
   closeCustomModal();
 }
-
-function closeCustomModal() {
-  document.getElementById("custom-modal").classList.add("hidden");
-  customTarget = null;
-}
+function closeCustomModal() { document.getElementById("custom-modal").classList.add("hidden"); customTarget = null; }
 
 function addToCart(item, note) {
   const key = `${item.id}::${note}`;
   const existing = cart.find((c) => c.key === key);
   if (existing) existing.qty += 1;
-  else cart.push({ key, id: item.id, name: item.name, price: item.price, note, qty: 1 });
+  else cart.push({ key, id: item.id, name: item.name, price: item.price, image_url: item.image_url, note, qty: 1 });
+  showToast(`✓ ${item.name} added`);
   renderMenu();
   updateCartBar();
 }
@@ -383,19 +498,15 @@ function updateCartBar() {
     bar.classList.add("hidden");
     return;
   }
+  const last = cart[cart.length - 1];
+  if (last && last.image_url) document.getElementById("cart-bar-thumb").src = last.image_url;
   document.getElementById("cart-bar-count").textContent = `${totalQty} item${totalQty > 1 ? "s" : ""} added`;
   document.getElementById("cart-bar-total").textContent = `₹${subtotal} • FREE Delivery`;
   bar.classList.remove("hidden");
 }
 
-function openCartModal() {
-  renderCartModal();
-  document.getElementById("cart-modal").classList.remove("hidden");
-}
-
-function closeCartModal() {
-  document.getElementById("cart-modal").classList.add("hidden");
-}
+function openCartModal() { renderCartModal(); document.getElementById("cart-modal").classList.remove("hidden"); }
+function closeCartModal() { document.getElementById("cart-modal").classList.add("hidden"); }
 
 function selectPay(btn, method) {
   btn.parentElement.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
@@ -404,9 +515,7 @@ function selectPay(btn, method) {
   document.getElementById("upi-box").classList.toggle("hidden", method !== "UPI");
 }
 
-function getCartTotal() {
-  return cart.reduce((s, c) => s + c.price * c.qty, 0);
-}
+function getCartTotal() { return cart.reduce((s, c) => s + c.price * c.qty, 0); }
 
 function payViaUpi() {
   const total = getCartTotal();
@@ -435,7 +544,7 @@ function renderCartModal() {
       <div class="cart-row">
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:6px">
-            <span class="veg-box" style="width:12px;height:12px"></span>
+            <span class="veg-box sm"></span>
             <span style="font-weight:800;font-size:13.5px">${c.name}</span>
           </div>
           ${c.note ? `<div class="muted" style="font-size:11px;margin-left:18px">${c.note}</div>` : ""}
@@ -451,7 +560,6 @@ function renderCartModal() {
     )
     .join("");
 
-  // Upsell strip (Chai, Cold Drink, Pani bottle, Maggi)
   const upsells = menuItems
     .filter((m) => m.in_stock && ["कुल्हड़ चाय", "स्पेशल चाय", "Pani bottle", "🥤 Thums Up (500 ml)", "तवा रोटी"].includes(m.name))
     .slice(0, 5);
@@ -538,7 +646,21 @@ async function placeOrder(sendWhatsapp) {
     updateCartBar();
     await loadOrders();
     switchView("tracker");
+    showToast("🎉 Order Placed Successfully!");
   }
+}
+
+function reorderItems(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o || !o.items) return;
+  o.items.forEach((it) => {
+    const m = menuItems.find((x) => x.id === it.id && x.in_stock);
+    if (m) {
+      for (let k = 0; k < (it.qty || 1); k++) addToCart(m, it.note || "");
+    }
+  });
+  switchView("customer");
+  openCartModal();
 }
 
 function renderTracker() {
@@ -558,10 +680,14 @@ function renderTracker() {
             <span class="order-code">${o.order_code} • ${o.order_mode}</span>
             <span class="status-pill ${o.status}">${o.status}</span>
           </div>
-          <div class="muted">${o.customer_name} • ${o.table_or_address} • ₹${o.total} (${o.payment_method})</div>
+          <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method})</div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
+          </div>
+          <div class="order-foot-actions">
+            <button class="z-ghost-btn" style="flex:1" onclick="reorderItems(${o.id})">↻ Reorder</button>
+            <a href="tel:+917440872021" class="z-ghost-btn" style="flex:1;text-align:center;text-decoration:none;color:#1C1C1C">📞 Call Stall</a>
           </div>
         </div>
       `;
@@ -597,9 +723,9 @@ function renderKitchenOrders() {
           <div class="muted">${o.order_mode} • ${o.table_or_address} • ₹${o.total}</div>
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">Preparing</button>
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">Ready</button>
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">Delivered</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">👨‍🍳 Preparing</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">✅ Ready</button>
+            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">🛵 Delivered</button>
           </div>
         </div>
       `;
@@ -608,8 +734,10 @@ function renderKitchenOrders() {
 }
 
 function renderKitchenMenu() {
+  const q = (document.getElementById("kitchen-search")?.value || "").trim().toLowerCase();
+  const filtered = menuItems.filter((m) => !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
   const wrap = document.getElementById("kitchen-menu");
-  wrap.innerHTML = menuItems
+  wrap.innerHTML = filtered
     .map(
       (m) => `
       <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
@@ -644,6 +772,7 @@ async function setOrderStatus(id, status) {
     localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(localOrders));
   }
   await loadOrders();
+  showToast(`Order marked ${status}`);
 }
 
 async function toggleStock(id, inStock) {

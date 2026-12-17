@@ -1,4 +1,4 @@
-const CACHE_NAME = "baba-tea-stall-depioro-v3";
+const CACHE_NAME = "baba-tea-stall-depioro-v4";
 const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./menu.json", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
