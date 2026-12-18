@@ -309,6 +309,13 @@ def init_db():
             if col not in existing_cols:
                 db.execute(f"ALTER TABLE orders ADD COLUMN {col} {col_def}")
 
+    if db.is_pg:
+        db.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_utr TEXT NOT NULL DEFAULT ''")
+    else:
+        o_cols = {r["name"] for r in db.fetchall("PRAGMA table_info(orders)")}
+        if "payment_utr" not in o_cols:
+            db.execute("ALTER TABLE orders ADD COLUMN payment_utr TEXT NOT NULL DEFAULT ''")
+
     db.execute("CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)")
     db.execute("CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(customer_phone)")
@@ -404,12 +411,13 @@ def init_db():
         "prep_time": "20–25 mins",
         "delivery_fee": "0",
         "banner_text": "☕ Direct Cafe Order — Zero Platform Fees",
-        "upi_id": "paytm.s20zz3s@pty",
+        "upi_id": "paytm.s3g26re@pty",
         "whatsapp_number": "917440872021",
     }
     for k, v in default_settings.items():
         db.insert_ignore("store_settings", ["key"], {"key": k, "value": v})
     db.execute("UPDATE store_settings SET value = 'Foodie Baba' WHERE key = 'store_name' AND value = 'Baba Tea Stall'")
+    db.execute("UPDATE store_settings SET value = 'paytm.s3g26re@pty' WHERE key = 'upi_id' AND value = 'paytm.s20zz3s@pty'")
 
     if db.scalar("SELECT COUNT(*) FROM coupons") == 0:
         for cp in [
@@ -461,7 +469,7 @@ def load_store_settings(db):
         "prep_time": s.get("prep_time", "20–25 mins"),
         "delivery_fee": int(s.get("delivery_fee", "0") or 0),
         "banner_text": s.get("banner_text", ""),
-        "upi_id": s.get("upi_id", "paytm.s20zz3s@pty"),
+        "upi_id": s.get("upi_id", "paytm.s3g26re@pty"),
         "whatsapp_number": s.get("whatsapp_number", "917440872021"),
         "avg_rating": avg_rating,
         "reviews_count": cnt,
@@ -1198,6 +1206,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 customer_phone = str(data.get("customer_phone") or "").strip()
                 table_or_address = str(data.get("table_or_address") or "").strip()
                 cooking_instructions = str(data.get("cooking_instructions") or "").strip()[:200]
+                payment_utr = str(data.get("payment_utr") or "").strip()[:40]
                 order_mode = str(data.get("order_mode") or "Delivery").strip()
                 payment_method = str(data.get("payment_method") or "UPI").strip()
 
@@ -1272,11 +1281,11 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     """
                     INSERT INTO orders (
                         order_code, customer_name, customer_phone, order_mode,
-                        table_or_address, payment_method, payment_status, cooking_instructions,
+                        table_or_address, payment_method, payment_status, payment_utr, cooking_instructions,
                         coupon_code, items_json, subtotal, discount, coins_used, coins_earned,
                         delivery_fee, total, status, created_at, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Placed', ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Placed', ?, ?)
                     """,
                     (
                         order_code,
@@ -1285,6 +1294,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                         order_mode,
                         table_or_address[:200],
                         payment_method,
+                        payment_utr,
                         cooking_instructions,
                         coupon_code,
                         json.dumps(verified_items, ensure_ascii=False),

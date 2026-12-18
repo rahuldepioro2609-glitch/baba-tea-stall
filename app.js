@@ -9,7 +9,7 @@ let storeSettings = {
   prep_time: "20–25 mins",
   delivery_fee: 0,
   banner_text: "☕ Direct Cafe Order — Zero Platform Fees",
-  upi_id: "paytm.s20zz3s@pty",
+  upi_id: "paytm.s3g26re@pty",
   whatsapp_number: "917440872021",
   avg_rating: 4.9,
   reviews_count: 0,
@@ -50,8 +50,8 @@ let pendingEditPhoto = "";
 let searchPlaceholderTimer = null;
 let deferredInstallPrompt = null;
 let latestAnalyticsData = null;
-let deferredInstallPrompt = null;
-let latestAnalyticsData = null;
+let lastOrderStatuses = {};
+let lastConfirmedOrder = null;
 
 function isAdminUser() {
   return Boolean(currentUser && currentUser.is_admin);
@@ -953,6 +953,23 @@ async function loadOrders() {
           playNewOrderBeep();
           showToast("🔔 New Order Received!");
         }
+        if (currentUser && !isAdminUser()) {
+          const myPhone = String(currentUser.phone || "").slice(-10);
+          incoming.forEach((ord) => {
+            const prev = lastOrderStatuses[ord.id];
+            const op = String(ord.customer_phone || "").replace(/\D/g, "").slice(-10);
+            if (prev && prev !== ord.status && (!myPhone || op === myPhone)) {
+              const title = `Foodie Baba • ${ord.order_code}`;
+              const body = ord.status === "Ready" ? "Aapka order READY hai! Counter/Table par le lein." : `Order status update: ${ord.status}`;
+              showToast(`🔔 ${ord.order_code}: ${ord.status}`);
+              playNewOrderBeep();
+              if ("Notification" in window && Notification.permission === "granted") {
+                try { new Notification(title, { body, icon: "./images/foodie-baba-logo.png" }); } catch (_) {}
+              }
+            }
+          });
+        }
+        incoming.forEach((ord) => { lastOrderStatuses[ord.id] = ord.status; });
         lastKnownOrderCount = incoming.length;
         orders = incoming;
         renderTracker();
@@ -1126,6 +1143,11 @@ function renderMenu() {
     return;
   }
 
+  const sortVal = document.getElementById("menu-sort")?.value || "default";
+  if (sortVal === "price_asc") filtered.sort((a, b) => a.price - b.price);
+  else if (sortVal === "price_desc") filtered.sort((a, b) => b.price - a.price);
+  else if (sortVal === "rating") filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+
   const groups = {};
   filtered.forEach((item) => {
     if (!groups[item.category]) groups[item.category] = [];
@@ -1240,13 +1262,40 @@ function handleAdd(id) {
   if (!storeSettings.is_open) { showToast("🔴 Shop is currently closed"); return; }
   const item = menuItems.find((i) => i.id === id);
   if (!item || !item.in_stock) return;
-  if (item.customizable) {
+  const isDrink = /चाय|कॉफी|ड्रिंक|Coffee|Tea|Drink/i.test(item.category || "");
+  if (item.customizable || /पनीर|दाल|सब्जियाँ|चाइनीज़|चावल|रोटी|नाश्ता|फास्ट फूड/.test(item.category || "")) {
     customTarget = item;
-    customState = { sugar: "Normal Sugar", addon: "Standard" };
     document.getElementById("custom-item-name").textContent = item.name;
     document.getElementById("custom-item-price").textContent = `₹${item.price}`;
-    document.querySelectorAll("#opt-sugar .chip").forEach((c, idx) => c.classList.toggle("active", idx === 0));
-    document.querySelectorAll("#opt-addon .chip").forEach((c, idx) => c.classList.toggle("active", idx === 0));
+    const t1 = document.getElementById("custom-opt-title-1");
+    const t2 = document.getElementById("custom-opt-title-2");
+    const g1 = document.getElementById("opt-sugar");
+    const g2 = document.getElementById("opt-addon");
+    if (isDrink || item.customizable) {
+      customState = { sugar: "Normal Sugar", addon: "Standard" };
+      if (t1) t1.textContent = "Sugar Level (चीनी)";
+      if (t2) t2.textContent = "Brew Style";
+      if (g1) g1.innerHTML = `
+        <button class="chip active" onclick="selectChip(this, 'sugar', 'Normal Sugar')">Normal</button>
+        <button class="chip" onclick="selectChip(this, 'sugar', 'Less Sugar')">कम चीनी</button>
+        <button class="chip" onclick="selectChip(this, 'sugar', 'No Sugar')">बिना चीनी</button>`;
+      if (g2) g2.innerHTML = `
+        <button class="chip active" onclick="selectChip(this, 'addon', 'Standard')">Standard</button>
+        <button class="chip" onclick="selectChip(this, 'addon', 'Extra Adrak')">Extra Adrak</button>
+        <button class="chip" onclick="selectChip(this, 'addon', 'Kadak Chai')">कड़क चाय</button>`;
+    } else {
+      customState = { sugar: "Medium Spice", addon: "Regular" };
+      if (t1) t1.textContent = "Spice Level";
+      if (t2) t2.textContent = "Preference";
+      if (g1) g1.innerHTML = `
+        <button class="chip active" onclick="selectChip(this, 'sugar', 'Medium Spice')">Medium</button>
+        <button class="chip" onclick="selectChip(this, 'sugar', 'Mild / कम तीखा')">कम तीखा</button>
+        <button class="chip" onclick="selectChip(this, 'sugar', 'Spicy / तीखा')">तीखा</button>`;
+      if (g2) g2.innerHTML = `
+        <button class="chip active" onclick="selectChip(this, 'addon', 'Regular')">Regular</button>
+        <button class="chip" onclick="selectChip(this, 'addon', 'Jain / No Onion-Garlic')">No Onion-Garlic</button>
+        <button class="chip" onclick="selectChip(this, 'addon', 'Extra Butter/Ghee')">Extra Butter</button>`;
+    }
     document.getElementById("custom-modal").classList.remove("hidden");
   } else {
     addToCart(item, "");
@@ -1330,11 +1379,30 @@ function selectPay(btn, method) {
   document.getElementById("upi-box").classList.toggle("hidden", method !== "UPI");
 }
 
+function getUpiId() {
+  return storeSettings.upi_id || "paytm.s3g26re@pty";
+}
+
+function copyUpiId() {
+  const upi = getUpiId();
+  navigator.clipboard?.writeText(upi).catch(() => {});
+  showToast(`📋 UPI ID copied: ${upi}`);
+}
+
 function payViaUpi() {
   const total = getCartTotal();
   if (!total) return;
-  const upiLink = "upi:" + `//pay?pa=${encodeURIComponent(storeSettings.upi_id)}&pn=Foodie%20Baba&am=${total}&cu=INR`;
+  const upiLink = "upi:" + `//pay?pa=${encodeURIComponent(getUpiId())}&pn=Foodie%20Baba&am=${total}&cu=INR`;
   window.location.href = upiLink;
+}
+
+function payViaApp(app) {
+  const total = getCartTotal();
+  if (!total) return;
+  const params = `pa=${encodeURIComponent(getUpiId())}&pn=Foodie%20Baba&am=${total}&cu=INR`;
+  if (app === "phonepe") window.location.href = "phonepe:" + `//pay?${params}`;
+  else if (app === "paytm") window.location.href = "paytmmp:" + `//pay?${params}`;
+  else payViaUpi();
 }
 
 function quickUpsellAdd(id) {
@@ -1477,6 +1545,8 @@ function renderCartModal() {
     ${coinsDisc > 0 ? `<div class="bill-line" style="color:#D97706;font-weight:700"><span>🪙 Foodie Coins Redeemed</span><span>−₹${coinsDisc}</span></div>` : ""}
     ${delFee > 0 ? `<div class="bill-line"><span>Packing Charge</span><span>₹${delFee}</span></div>` : `<div class="bill-line"><span>Cafe Service Charge</span><strong style="color:#24963F">FREE</strong></div>`}
     <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>`;
+  const idEl = document.getElementById("upi-id-text");
+  if (idEl) idEl.textContent = getUpiId();
 }
 
 async function placeOrder(sendWhatsapp) {
@@ -1486,6 +1556,7 @@ async function placeOrder(sendWhatsapp) {
   const phone = (document.getElementById("cust-phone").value || "").trim();
   const loc = (document.getElementById("cust-loc").value || "").trim();
   const notes = (document.getElementById("cust-notes").value || "").trim();
+  const payment_utr = (document.getElementById("upi-utr-input")?.value || "").trim();
   if (!name || !phone || !loc) { alert("कृपया अपना नाम, मोबाइल नंबर और लोकेशन/टेबल नंबर भरें।"); return; }
 
   const itemsSnapshot = [...cart];
@@ -1502,6 +1573,7 @@ async function placeOrder(sendWhatsapp) {
     table_or_address: loc,
     payment_method: paymentMethod,
     cooking_instructions: notes,
+    payment_utr,
     coupon_code: appliedCoupon.code || "",
     use_coins: useCoinsInCart,
     items: itemsSnapshot,
@@ -1526,6 +1598,7 @@ async function placeOrder(sendWhatsapp) {
       currentUser.orders_count = (currentUser.orders_count || 0) + 1;
       updateAuthUI();
     }
+    lastConfirmedOrder = respData.order || null;
     ok = true;
   } else {
     const now = Math.floor(Date.now() / 1000);
@@ -1558,15 +1631,44 @@ async function placeOrder(sendWhatsapp) {
     appliedCoupon = { code: "", discount: 0 };
     useCoinsInCart = false;
     document.getElementById("cust-notes").value = "";
+    const utrEl = document.getElementById("upi-utr-input");
+    if (utrEl) utrEl.value = "";
     document.getElementById("coupon-input").value = "";
     document.getElementById("coupon-msg").textContent = "";
     closeCartModal();
     renderMenu();
     updateCartBar();
     await loadOrders();
-    switchView("tracker");
-    showToast("🎉 Order Placed Successfully!");
+    if ("Notification" in window && Notification.permission === "default") {
+      try { Notification.requestPermission().catch(() => {}); } catch (_) {}
+    }
+    openOrderConfirmModal(lastConfirmedOrder || { order_code: `FB-${String(Math.floor(Date.now() / 1000) % 10000).padStart(4, "0")}`, total, order_mode: orderMode, table_or_address: loc });
   }
+}
+
+/* ================= ORDER CONFIRMED CELEBRATION ================= */
+function openOrderConfirmModal(ord) {
+  lastConfirmedOrder = ord;
+  const codeEl = document.getElementById("conf-order-code");
+  const metaEl = document.getElementById("conf-order-meta");
+  const totEl = document.getElementById("conf-order-total");
+  if (codeEl) codeEl.textContent = ord.order_code || "FB-0000";
+  if (metaEl) metaEl.textContent = `${ord.order_mode || orderMode} • Ready in ${storeSettings.prep_time || "15–20 mins"}`;
+  if (totEl) totEl.textContent = `Total: ₹${ord.total || 0}`;
+  document.getElementById("order-confirm-modal")?.classList.remove("hidden");
+}
+function closeOrderConfirm() {
+  document.getElementById("order-confirm-modal")?.classList.add("hidden");
+}
+function goTrackAfterConfirm() {
+  closeOrderConfirm();
+  switchView("tracker");
+}
+function editAddrAfterConfirm() {
+  const ord = lastConfirmedOrder;
+  closeOrderConfirm();
+  switchView("tracker");
+  if (ord && ord.id) editOrderAddress(ord.id, ord.table_or_address || "");
 }
 
 /* ================= ORDER RATINGS ================= */
@@ -1663,6 +1765,7 @@ function renderTracker() {
           <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
           ${o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
+          ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${o.payment_utr}</div>` : ""}
           ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
@@ -1712,6 +1815,7 @@ function renderKitchenOrders() {
             <span class="status-pill ${o.status}">${o.status}</span>
           </div>
           <div class="muted">${o.order_mode} • ${o.customer_phone} • ${o.table_or_address} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
+          ${o.payment_utr ? `<div style="font-size:12px;color:#047857;font-weight:800;margin-top:4px">🏦 UPI UTR/Ref: ${o.payment_utr}</div>` : ""}
           ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">

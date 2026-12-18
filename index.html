@@ -242,6 +242,17 @@
         <button class="z-filter-chip" data-filter="saved" onclick="setQuickFilter('saved', this)">❤️ Saved</button>
       </div>
 
+      <!-- Menu Sort Strip -->
+      <div class="z-sort-strip">
+        <span class="z-sort-lbl">Sort Menu:</span>
+        <select id="menu-sort" class="z-sort-select" onchange="renderMenu()">
+          <option value="default">Recommended</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="rating">Top Rated ★</option>
+        </select>
+      </div>
+
       <!-- Collapsible Menu Accordions -->
       <div id="menu-list" class="z-menu-list"></div>
 
@@ -675,16 +686,16 @@
         </div>
         <button class="close-btn" onclick="closeCustomModal()">✕</button>
       </div>
-      <div class="z-opt-card">
-        <div class="z-opt-title">Sugar Level (चीनी)</div>
+      <div id="custom-opt-group-1" class="z-opt-card">
+        <div class="z-opt-title" id="custom-opt-title-1">Sugar Level (चीनी)</div>
         <div class="chip-row" id="opt-sugar">
           <button class="chip active" onclick="selectChip(this, 'sugar', 'Normal Sugar')">Normal</button>
           <button class="chip" onclick="selectChip(this, 'sugar', 'Less Sugar')">कम चीनी</button>
           <button class="chip" onclick="selectChip(this, 'sugar', 'No Sugar')">बिना चीनी</button>
         </div>
       </div>
-      <div class="z-opt-card">
-        <div class="z-opt-title">Brew Style</div>
+      <div id="custom-opt-group-2" class="z-opt-card">
+        <div class="z-opt-title" id="custom-opt-title-2">Brew Style</div>
         <div class="chip-row" id="opt-addon">
           <button class="chip active" onclick="selectChip(this, 'addon', 'Standard')">Standard</button>
           <button class="chip" onclick="selectChip(this, 'addon', 'Extra Adrak')">Extra Adrak</button>
@@ -750,15 +761,37 @@
       </div>
 
       <div id="upi-box" class="upi-box">
-        <img src="./images/upi_qr.jpg" alt="Paytm UPI QR Code" class="upi-qr-img" />
-        <div class="upi-id">UPI ID: <strong>paytm.s20zz3s@pty</strong></div>
-        <button type="button" class="z-outline-btn full-btn" onclick="payViaUpi()">💸 Pay via UPI App</button>
+        <img src="./images/upi_qr.jpg" alt="Paytm / PhonePe UPI QR Code" class="upi-qr-img" />
+        <div class="upi-id">
+          UPI ID: <strong id="upi-id-text">paytm.s3g26re@pty</strong>
+          <button type="button" class="z-copy-upi" onclick="copyUpiId()">📋 Copy</button>
+        </div>
+        <div class="z-upi-app-row">
+          <button type="button" class="z-upi-btn phonepe" onclick="payViaApp('phonepe')">PhonePe</button>
+          <button type="button" class="z-upi-btn paytm" onclick="payViaApp('paytm')">Paytm</button>
+          <button type="button" class="z-upi-btn generic" onclick="payViaUpi()">Any UPI App</button>
+        </div>
+        <input id="upi-utr-input" type="text" maxlength="24" placeholder="UTR / Ref No. (Optional — e.g. last 4 digits)" class="z-modal-input" style="margin-top:10px;margin-bottom:0;" />
       </div>
 
       <div class="checkout-actions">
         <button id="place-order-btn" class="z-primary-btn full-btn" onclick="placeOrder(false)">Place Order • Live Track ▸</button>
         <button type="button" class="z-wa-btn full-btn" onclick="placeOrder(true)">📲 Place Order & Send on WhatsApp</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Order Confirmed Celebration + Token Screen -->
+  <div id="order-confirm-modal" class="modal-backdrop hidden" onclick="closeOrderConfirm()">
+    <div class="z-confirm-card" onclick="event.stopPropagation()">
+      <div class="z-confirm-badge">✓</div>
+      <div class="z-confirm-tag">ORDER CONFIRMED</div>
+      <h2 id="conf-order-code" class="z-confirm-code">FB-0000</h2>
+      <p class="z-confirm-sub" id="conf-order-meta">Dine-In • Ready in 15–20 mins</p>
+      <div class="z-confirm-summary" id="conf-order-total">Total: ₹0</div>
+      <button type="button" class="z-primary-btn full-btn" onclick="goTrackAfterConfirm()">🧾 Track Live Order</button>
+      <button type="button" class="z-outline-btn full-btn" style="margin-top:8px" onclick="editAddrAfterConfirm()">📍 Add / Edit Address or Table</button>
+      <button type="button" class="z-link-btn" style="margin-top:10px" onclick="closeOrderConfirm()">Done</button>
     </div>
   </div>
 

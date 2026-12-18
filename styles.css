@@ -947,3 +947,120 @@ body.dark .z-order-addr-btn {
   color: #6EE7B7;
   border-color: rgba(110, 231, 183, 0.4);
 }
+
+/* Menu Sort, PhonePe/Paytm UPI Buttons & Order Confirmed Modal */
+.z-sort-strip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 6px 14px 4px;
+}
+.z-sort-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6B7280;
+}
+.z-sort-select {
+  border: 1px solid rgba(11, 61, 46, 0.2);
+  background: var(--surface, #fff);
+  color: var(--text, #111827);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 9px;
+}
+.z-copy-upi {
+  border: 1px solid rgba(11, 61, 46, 0.22);
+  background: #ECFDF5;
+  color: #0B3D2E;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 7px;
+  margin-left: 6px;
+  cursor: pointer;
+}
+.z-upi-app-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+.z-upi-btn {
+  border: none;
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.z-upi-btn.phonepe { background: #5F259F; }
+.z-upi-btn.paytm { background: #00BAF2; color: #042F3E; }
+.z-upi-btn.generic { background: #0B3D2E; }
+.z-confirm-card {
+  width: 90%;
+  max-width: 360px;
+  margin: auto;
+  background: #fff;
+  border-radius: 22px;
+  padding: 26px 20px 18px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(4, 23, 15, 0.35);
+  animation: confirmPop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+body.dark .z-confirm-card {
+  background: #0F231C;
+  color: #F7F6F1;
+}
+@keyframes confirmPop {
+  from { opacity: 0; transform: scale(0.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+.z-confirm-badge {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  margin: 0 auto 10px;
+  background: linear-gradient(135deg, #10B981, #0B3D2E);
+  color: #fff;
+  font-size: 34px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 10px 26px rgba(16, 185, 129, 0.35);
+}
+.z-confirm-tag {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  color: #059669;
+}
+.z-confirm-code {
+  margin: 4px 0 6px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #0B3D2E;
+}
+body.dark .z-confirm-code { color: #6EE7B7; }
+.z-confirm-sub {
+  font-size: 13px;
+  color: #4B5563;
+  margin: 0 0 10px;
+}
+body.dark .z-confirm-sub { color: #CBD5E1; }
+.z-confirm-summary {
+  background: #ECFDF5;
+  color: #0B3D2E;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+body.dark .z-confirm-summary {
+  background: rgba(16, 185, 129, 0.14);
+  color: #D1FAE5;
+}
