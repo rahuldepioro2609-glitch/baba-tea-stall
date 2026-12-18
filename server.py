@@ -41,6 +41,9 @@ SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
 SMTP_USER = os.environ.get("SMTP_USER", "").strip()
 SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
 SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USER).strip()
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
+EMAIL_FROM = os.environ.get("EMAIL_FROM", SMTP_FROM or SMTP_USER).strip()
 FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "").strip()
 TWOFACTOR_API_KEY = os.environ.get("TWOFACTOR_API_KEY", "").strip()
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -252,8 +255,6 @@ def _public_user(user):
 
 
 def send_email_otp(to_email, otp_code, purpose="verify"):
-    if not SMTP_USER or not SMTP_PASS:
-        return False, "Email OTP server configured nahi hai (SMTP_USER / SMTP_PASS env vars missing)."
     subject = "Foodie Baba — Email Verification OTP" if purpose == "verify" else "Foodie Baba — Password Reset OTP"
     heading = "Verify Your Email" if purpose == "verify" else "Reset Your Password"
     plain = (
@@ -277,28 +278,99 @@ def send_email_otp(to_email, otp_code, purpose="verify"):
     </div>
   </div>
 </body></html>"""
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = SMTP_FROM or SMTP_USER
-    msg["To"] = to_email
-    msg.set_content(plain)
-    msg.add_alternative(html, subtype="html")
-    try:
-        if SMTP_PORT == 465:
-            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=12) as server:
-                server.login(SMTP_USER, SMTP_PASS)
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=12) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(SMTP_USER, SMTP_PASS)
-                server.send_message(msg)
-        return True, ""
-    except Exception as e:
-        print(f"[EMAIL] SMTP error for {to_email}: {e}", flush=True)
-        return False, str(e)[:180]
+
+    sender_email = EMAIL_FROM or SMTP_USER
+    last_err = ""
+
+    # 1) Brevo HTTPS REST API (Port 443 — works on Render Free tier, sends to any email with free Gmail sender!)
+    if BREVO_API_KEY and sender_email:
+        try:
+            payload = json.dumps({
+                "sender": {"name": "Foodie Baba", "email": sender_email},
+                "to": [{"email": to_email}],
+                "subject": subject,
+                "htmlContent": html,
+                "textContent": plain,
+            }).encode("utf-8")
+            req = Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=payload,
+                headers={"api-key": BREVO_API_KEY, "Content-Type": "application/json", "Accept": "application/json"},
+                method="POST",
+            )
+            with urlopen(req, timeout=12) as resp:
+                if 200 <= resp.status < 300:
+                    return True, ""
+                last_err = f"Brevo HTTP {resp.status}"
+        except Exception as exc:
+            err_body = ""
+            if hasattr(exc, "read"):
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")[:180]
+                except Exception:
+                    pass
+            last_err = f"Brevo: {err_body or exc}"[:180]
+            print(f"[EMAIL] {last_err}", flush=True)
+
+    # 2) Resend HTTPS REST API (Port 443 — works on Render Free tier)
+    if RESEND_API_KEY:
+        try:
+            from_addr = sender_email if (sender_email and "@" in sender_email) else "onboarding@resend.dev"
+            payload = json.dumps({
+                "from": f"Foodie Baba <{from_addr}>",
+                "to": [to_email],
+                "subject": subject,
+                "html": html,
+                "text": plain,
+            }).encode("utf-8")
+            req = Request(
+                "https://api.resend.com/emails",
+                data=payload,
+                headers={"Authorization": f"Bearer {RESEND_API_KEY}", "Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(req, timeout=12) as resp:
+                if 200 <= resp.status < 300:
+                    return True, ""
+                last_err = f"Resend HTTP {resp.status}"
+        except Exception as exc:
+            err_body = ""
+            if hasattr(exc, "read"):
+                try:
+                    err_body = exc.read().decode("utf-8", errors="ignore")[:180]
+                except Exception:
+                    pass
+            last_err = f"Resend: {err_body or exc}"[:180]
+            print(f"[EMAIL] {last_err}", flush=True)
+
+    # 3) SMTP fallback (works locally or on paid Render plans; Render Free blocks ports 25/465/587)
+    if SMTP_USER and SMTP_PASS:
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = SMTP_FROM or SMTP_USER
+        msg["To"] = to_email
+        msg.set_content(plain)
+        msg.add_alternative(html, subtype="html")
+        try:
+            if SMTP_PORT == 465:
+                with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=12) as server:
+                    server.login(SMTP_USER, SMTP_PASS)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=12) as server:
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                    server.login(SMTP_USER, SMTP_PASS)
+                    server.send_message(msg)
+            return True, ""
+        except Exception as exc:
+            last_err = f"SMTP: {str(exc)[:180]}"
+            print(f"[EMAIL] {last_err}", flush=True)
+
+    if not last_err:
+        last_err = "Email provider configured nahi hai (BREVO_API_KEY + EMAIL_FROM set karein)."
+    return False, last_err
 
 
 def make_referral_code(phone):
