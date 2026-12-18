@@ -3,8 +3,8 @@
   "short_name": "Foodie Baba",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#e23744",
-  "theme_color": "#e23744",
+  "background_color": "#04170f",
+  "theme_color": "#0b3d2e",
   "icons": [
     {
       "src": "./images/baba-tea-icon-192.png",

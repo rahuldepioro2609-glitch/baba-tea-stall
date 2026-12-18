@@ -590,7 +590,7 @@ function renderMindCarousel() {
   wrap.innerHTML = cats
     .map((c) => {
       const sample = c === "All" ? menuItems.find((m) => m.name.includes("कुल्हड़ चाय")) || menuItems[0] : menuItems.find((m) => m.category === c);
-      const img = sample ? sample.image_url : "./images/baba-tea-icon-192.png";
+      const img = sample ? sample.image_url : "./images/foodie-baba-logo.png";
       return `
         <div class="z-mind-item ${c === activeCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">
           <div class="z-mind-ring"><img src="${img}" alt="${c}" loading="lazy" /></div>
@@ -973,7 +973,7 @@ function renderCartModal() {
             <div style="font-weight:800;font-size:13px">🪙 Use Foodie Baba Coins</div>
             <div class="muted">Balance: ${currentUser.coins} coins • Save up to ₹${maxSave} (20%)</div>
           </div>
-          <input type="checkbox" ${useCoinsInCart ? "checked" : ""} ${maxSave <= 0 ? "disabled" : ""} onchange="toggleUseCoins(this.checked)" style="width:18px;height:18px;accent-color:#E23744" />
+          <input type="checkbox" ${useCoinsInCart ? "checked" : ""} ${maxSave <= 0 ? "disabled" : ""} onchange="toggleUseCoins(this.checked)" style="width:18px;height:18px;accent-color:#0B3D2E" />
         </label>`;
     } else if (!currentUser) {
       coinsBox.innerHTML = `

@@ -5,66 +5,66 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Foodie Baba — Printable Table & Counter QR Standee</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #F3F4F6; color: #111827; padding: 20px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #F7F6F1; color: #0E1A15; padding: 20px; }
     .controls {
       max-width: 740px; margin: 0 auto 24px; background: #fff; padding: 18px;
-      border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      border-radius: 16px; border: 1px solid #E2E5DF; box-shadow: 0 4px 16px rgba(11,61,46,0.06);
     }
-    .controls h1 { font-size: 20px; font-weight: 900; color: #E23744; margin-bottom: 10px; }
+    .controls h1 { font-size: 20px; font-weight: 900; color: #0B3D2E; margin-bottom: 10px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
     .controls input, .controls select {
-      flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid #D1D5DB;
-      border-radius: 10px; font-size: 14px;
+      flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid #D4DBD6;
+      border-radius: 10px; font-size: 14px; background: #F7F6F1; color: #0E1A15;
     }
     .btn {
-      border: none; background: #E23744; color: #fff; font-weight: 800;
+      border: none; background: #0B3D2E; color: #fff; font-weight: 800;
       padding: 11px 18px; border-radius: 10px; cursor: pointer; font-size: 14px;
     }
-    .btn.dark { background: #1C1C1C; }
+    .btn.dark { background: #04170F; }
     .grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 20px; max-width: 960px; margin: 0 auto;
     }
     .standee {
       background: #fff; border-radius: 24px; overflow: hidden;
-      border: 3px solid #E23744; text-align: center;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.1);
+      border: 3px solid #0B3D2E; text-align: center;
+      box-shadow: 0 10px 28px rgba(4,23,15,0.12);
       page-break-inside: avoid; break-inside: avoid;
     }
     .standee-head {
-      background: linear-gradient(135deg, #E23744 0%, #B91C1C 100%);
-      color: #fff; padding: 20px 16px 18px;
+      background: linear-gradient(135deg, #04170F 0%, #0B3D2E 60%, #047857 100%);
+      color: #F7F6F1; padding: 20px 16px 18px;
     }
     .standee-logo {
-      width: 62px; height: 62px; border-radius: 16px; border: 2.5px solid #fff;
-      object-fit: cover; margin-bottom: 8px;
+      width: 74px; height: 74px; border-radius: 50%; border: 2.5px solid #6EE7B7;
+      object-fit: cover; background: #F7F6F1; margin-bottom: 8px;
     }
-    .standee-brand { font-size: 28px; font-weight: 900; font-style: italic; letter-spacing: -0.5px; }
-    .standee-sub { font-size: 12px; opacity: 0.92; margin-top: 3px; font-weight: 600; }
-    .standee-body { padding: 20px 18px 18px; }
+    .standee-brand { font-size: 28px; font-weight: 900; letter-spacing: -0.5px; color: #F7F6F1; }
+    .standee-sub { font-size: 12px; color: #A7F3D0; margin-top: 3px; font-weight: 600; }
+    .standee-body { padding: 20px 18px 18px; background: #FFFFFF; }
     .table-pill {
-      display: inline-block; background: #FEF3C7; color: #92400E;
-      border: 1.5px solid #F59E0B; font-size: 14px; font-weight: 900;
+      display: inline-block; background: #ECFDF5; color: #047857;
+      border: 1.5px solid #10B981; font-size: 14px; font-weight: 900;
       padding: 5px 16px; border-radius: 999px; margin-bottom: 14px;
     }
     .qr-frame {
       width: 210px; height: 210px; margin: 0 auto 12px; padding: 10px;
-      border: 2px dashed #E23744; border-radius: 18px; background: #fff;
+      border: 2px dashed #10B981; border-radius: 18px; background: #F7F6F1;
       display: flex; align-items: center; justify-content: center;
     }
     .qr-frame svg { width: 186px; height: 186px; display: block; }
-    .scan-cta { font-size: 17px; font-weight: 900; color: #1C1C1C; }
-    .scan-hi { font-size: 13px; color: #4B5563; margin-top: 3px; font-weight: 600; }
+    .scan-cta { font-size: 17px; font-weight: 900; color: #0B3D2E; }
+    .scan-hi { font-size: 13px; color: #4B5357; margin-top: 3px; font-weight: 600; }
     .badges {
       display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
       margin-top: 12px; font-size: 11px; font-weight: 800;
     }
-    .badges span { background: #F3F4F6; padding: 4px 10px; border-radius: 999px; color: #374151; }
+    .badges span { background: #EFEEE8; padding: 4px 10px; border-radius: 999px; color: #0B3D2E; }
     .standee-foot {
-      background: #1C1C1C; color: #E5E7EB; padding: 8px; font-size: 11px; font-weight: 700;
+      background: #04170F; color: #D1FAE5; padding: 9px; font-size: 11px; font-weight: 700;
     }
-    .standee-foot strong { color: #FBBF24; }
+    .standee-foot strong { color: #6EE7B7; }
     @media print {
       body { background: #fff; padding: 0; }
       .controls { display: none !important; }
@@ -210,9 +210,9 @@
       return `
         <div class="standee">
           <div class="standee-head">
-            <img src="./images/baba-tea-icon-192.png" class="standee-logo" alt="Foodie Baba" onerror="this.style.display='none'" />
+            <img src="./images/foodie-baba-logo.png" class="standee-logo" alt="Foodie Baba" onerror="this.src='./images/baba-tea-icon-192.png'" />
             <div class="standee-brand">Foodie Baba</div>
-            <div class="standee-sub">100% Pure Veg • Kulhad Chai • Thali • Fast Food</div>
+            <div class="standee-sub">Good Food • Good Vibes • 100% Pure Veg</div>
           </div>
           <div class="standee-body">
             <div class="table-pill">${label}</div>
@@ -225,7 +225,7 @@
               <span>💳 UPI / Cash</span>
             </div>
           </div>
-          <div class="standee-foot">Order Online • Powered by <strong>Depioro Tech</strong></div>
+          <div class="standee-foot">Order Online • ✨ Powered by <strong>Depioro AI</strong></div>
         </div>`;
     }
 

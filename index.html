@@ -3,25 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#E23744" />
+  <meta name="theme-color" content="#0B3D2E" />
   <title>Foodie Baba — Order Food Online</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./images/baba-tea-icon-192.png" />
+  <link rel="icon" href="./images/foodie-baba-logo.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Zomato-Style Splash Screen -->
+  <!-- Depioro9 Forest Splash Screen -->
   <div id="splash-screen" class="splash-screen">
     <div class="splash-center">
       <div class="splash-logo-wrap">
-        <img src="./images/baba-tea-icon-192.png" alt="Foodie Baba" class="splash-img" onerror="this.style.display='none'" />
+        <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="splash-img" onerror="this.src='./images/baba-tea-icon-192.png'" />
       </div>
       <h1 class="splash-title">Foodie Baba</h1>
-      <p class="splash-tagline">100% Pure Veg • Fast Free Delivery</p>
+      <p class="splash-tagline">Good Food • Good Vibes • 100% Pure Veg</p>
     </div>
     <div class="splash-powered">
-      <span>Powered by</span>
-      <strong>Depioro Tech</strong>
+      <span>✨ Powered by</span>
+      <strong>Depioro AI</strong>
     </div>
   </div>
 
@@ -102,10 +102,13 @@
       <!-- Restaurant Info Card -->
       <section class="z-rest-card">
         <div class="z-rest-top">
-          <div>
-            <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG <span id="store-open-pill" class="z-open-pill">● OPEN</span></div>
-            <div class="z-rest-name">Foodie Baba</div>
-            <div class="z-rest-cuisines">North Indian • Kulhad Chai • Fast Food • Beverages</div>
+          <div class="z-rest-brand-row">
+            <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-rest-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
+            <div>
+              <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG <span id="store-open-pill" class="z-open-pill">● OPEN</span></div>
+              <div class="z-rest-name">Foodie Baba</div>
+              <div class="z-rest-cuisines">North Indian • Kulhad Chai • Fast Food • Beverages</div>
+            </div>
           </div>
           <div class="z-rating-box">
             <div class="z-rating-top" id="store-rating-val">4.9 ★</div>
@@ -182,12 +185,13 @@
     <!-- CAFE OWNER / KITCHEN PARTNER DASHBOARD -->
     <main id="view-kitchen" class="main-content hidden">
       <div id="kitchen-lock-box" class="order-card" style="text-align:center;padding:28px 16px;">
-        <div style="font-size:38px;margin-bottom:8px;">🔐</div>
+        <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-owner-logo-badge" onerror="this.src='./images/baba-tea-icon-192.png'" />
         <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Foodie Baba Owner Login</h2>
         <p class="muted" style="margin-bottom:16px;">Orders, Menu, Analytics & Store Settings ke liye PIN darj karein</p>
         <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" class="z-pin-input" onkeydown="if(event.key==='Enter') unlockKitchen()" />
-        <div id="kitchen-pin-err" class="muted" style="color:#E23744;font-weight:700;margin-bottom:8px;"></div>
+        <div id="kitchen-pin-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:8px;"></div>
         <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Owner Dashboard</button>
+        <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
       </div>
 
       <div id="kitchen-content" class="hidden">
@@ -310,7 +314,7 @@
     <!-- Floating Red Cart Bar -->
     <div id="cart-bar" class="z-cart-bar hidden" onclick="openCartModal()">
       <div class="z-cart-left-wrap">
-        <img id="cart-bar-thumb" src="./images/baba-tea-icon-192.png" alt="" class="z-cart-thumb" />
+        <img id="cart-bar-thumb" src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-cart-thumb" onerror="this.src='./images/baba-tea-icon-192.png'" />
         <div>
           <div id="cart-bar-count" class="z-cart-count">0 items added</div>
           <div id="cart-bar-total" class="z-cart-total">₹0</div>
@@ -342,9 +346,12 @@
   <div id="auth-modal" class="modal-backdrop hidden" onclick="closeAuthModal()">
     <div class="modal-sheet" onclick="event.stopPropagation()">
       <div class="modal-head">
-        <div>
-          <div class="z-sheet-tag">FOODIE BABA ACCOUNT</div>
-          <h3 id="auth-modal-title">Login or Sign Up</h3>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-login-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
+          <div>
+            <div class="z-sheet-tag">FOODIE BABA ACCOUNT</div>
+            <h3 id="auth-modal-title">Login or Sign Up</h3>
+          </div>
         </div>
         <button class="close-btn" onclick="closeAuthModal()">✕</button>
       </div>
@@ -401,6 +408,8 @@
         </div>
         <button class="z-outline-btn full-btn" style="margin-top:0" onclick="logoutUser()">Logout</button>
       </div>
+
+      <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
     </div>
   </div>
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "foodie-baba-v8";
+const CACHE_NAME = "foodie-baba-v9";
 const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./menu.json", "./manifest.json", "./qr.html"];
 
 self.addEventListener("install", (event) => {
