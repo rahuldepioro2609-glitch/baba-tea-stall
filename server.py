@@ -659,6 +659,21 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
 
+        if path == "/.well-known/assetlinks.json":
+            asset_path = os.path.join(BASE_DIR, ".well-known", "assetlinks.json")
+            if os.path.exists(asset_path):
+                with open(asset_path, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self._send_json({"error": "Not found"}, status=404)
+            return
+
         if path.endswith("/api/health"):
             db = get_db()
             items_cnt = int(db.scalar("SELECT COUNT(*) FROM menu_items"))

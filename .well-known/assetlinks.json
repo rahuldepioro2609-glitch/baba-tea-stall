@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.baba_tea_stall.twa",
+        "sha256_cert_fingerprints": ["12:4F:C9:15:8B:DC:6B:34:48:8D:55:4F:6E:99:04:52:51:25:39:D5:01:5A:E2:37:BE:4F:09:5C:A4:03:48:5C"]
+      }
+    }]
