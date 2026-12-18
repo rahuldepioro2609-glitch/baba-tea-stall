@@ -1,5 +1,5 @@
-const CACHE_NAME = "foodie-baba-v9";
-const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./menu.json", "./manifest.json", "./qr.html"];
+const CACHE_NAME = "foodie-baba-v10";
+const CORE_ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./menu.json", "./manifest.json", "./qr.html", "./images/foodie-baba-logo.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS)));
