@@ -562,3 +562,34 @@ body {
 }
 .z-star-picker button.active { color: #F59E0B; transform: scale(1.1); }
 
+/* Dark Mode Toggle & Full Dark Theme */
+.z-icon-pill {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--z-border);
+  background: var(--z-white); font-size: 14px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+body.dark {
+  --z-bg: #0F1115;
+  --z-white: #1A1D24;
+  --z-text: #F3F4F6;
+  --z-sub: #9CA3AF;
+  --z-border: #2A2F3A;
+  --z-pink: #2D161A;
+  background: #08090C;
+}
+body.dark .z-search-bar, body.dark .z-mode-bar, body.dark .z-owner-tabs { background: #111318; border-color: #2A2F3A; }
+body.dark .z-dish-name, body.dark .z-dish-price, body.dark .z-offer-title { color: #F9FAFB; }
+body.dark .z-modal-input, body.dark .z-form-card input, body.dark .z-phone-wrap, body.dark .z-phone-wrap input, body.dark .z-pin-input {
+  background: #111318; color: #F3F4F6; border-color: #374151;
+}
+body.dark .z-cc, body.dark .z-ghost-btn, body.dark .chip, body.dark .z-mini-ic, body.dark .close-btn {
+  background: #232732; color: #E5E7EB; border-color: #374151;
+}
+body.dark .z-filter-chip { background: #1A1D24; color: #E5E7EB; border-color: #374151; }
+body.dark .z-filter-chip.active, body.dark .chip.active { background: #2D161A; color: #FF6B78; border-color: #E23744; }
+body.dark .z-offer-chip { background: #261C12; border-color: #B45309; }
+body.dark .z-offer-chip.blue { background: #141E2E; border-color: #3B82F6; }
+body.dark .z-rating-bot { background: #1A1D24; }
+body.dark .z-dish-row, body.dark .z-rest-timeline, body.dark .z-bar-row { border-color: #2A2F3A; }
+
+

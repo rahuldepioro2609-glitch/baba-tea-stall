@@ -38,12 +38,15 @@ const LS_STOCK_KEY = "foodie_baba_stock_v1";
 const LS_SAVED_KEY = "foodie_baba_saved_v1";
 const LS_AREA_KEY = "foodie_baba_area_v1";
 const LS_AUTH_TOKEN = "foodie_baba_auth_token";
+const LS_THEME_KEY = "foodie_baba_theme";
 const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
 
 let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
 let currentUser = null;
 let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
 let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
+let pendingNewPhoto = "";
+let pendingEditPhoto = "";
 
 function showToast(msg) {
   const el = document.getElementById("z-toast");
@@ -219,7 +222,15 @@ async function requestOtp() {
   document.getElementById("auth-step-phone").classList.add("hidden");
   document.getElementById("auth-step-otp").classList.remove("hidden");
   startResendCountdown();
-  showToast("📩 OTP sent to +91 " + pendingOtpPhone);
+  showToast(data.sms_sent ? "📩 SMS OTP sent to +91 " + pendingOtpPhone : "📩 OTP ready for +91 " + pendingOtpPhone);
+}
+
+function requestWhatsappOtp() {
+  const phone = pendingOtpPhone || (document.getElementById("auth-phone-input")?.value || "").replace(/\D/g, "").slice(-10);
+  const msg = encodeURIComponent(`Hi Foodie Baba! Please verify my login OTP for mobile +91 ${phone || ""}.`);
+  const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
+  window.open(waBase + msg, "_blank");
+  showToast("📲 Opening WhatsApp for OTP...");
 }
 
 async function verifyOtp() {
@@ -364,13 +375,48 @@ function saveCustomArea() {
   if (val) pickArea(val);
 }
 
+/* ================= DARK MODE & TABLE QR AUTO-DETECT ================= */
+function initDarkMode() {
+  const isDark = localStorage.getItem(LS_THEME_KEY) === "dark";
+  document.body.classList.toggle("dark", isDark);
+  const btn = document.getElementById("theme-btn");
+  if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+}
+
+function toggleDarkMode() {
+  const isDark = document.body.classList.toggle("dark");
+  localStorage.setItem(LS_THEME_KEY, isDark ? "dark" : "light");
+  const btn = document.getElementById("theme-btn");
+  if (btn) btn.textContent = isDark ? "☀️" : "🌙";
+  showToast(isDark ? "🌙 Dark Mode ON" : "☀️ Light Mode ON");
+}
+
+function initTableQrParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const tbl = (params.get("table") || "").trim();
+    if (!tbl) return;
+    const label = /^table\s/i.test(tbl) ? tbl : `Table ${tbl}`;
+    setOrderMode("Dine-In");
+    const areaEl = document.getElementById("selected-area");
+    const subEl = document.getElementById("selected-sub");
+    const locInp = document.getElementById("cust-loc");
+    if (areaEl) areaEl.textContent = label;
+    if (subEl) subEl.textContent = "Foodie Baba • Table Service";
+    if (locInp) locInp.value = label;
+    setTimeout(() => showToast(`🍽️ Welcome to ${label}!`), 1550);
+  } catch (_) {}
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   setTimeout(() => {
     const splash = document.getElementById("splash-screen");
     if (splash) splash.classList.add("fade-out");
   }, 1400);
 
+  initDarkMode();
   initArea();
+  initTableQrParam();
   await loadStore();
   await loadMenu();
   await loadCurrentUser();
@@ -531,6 +577,7 @@ function clearSearch() {
 function renderMindCarousel() {
   const shortLabels = {
     "All": "All Menu",
+    "🔥 Combo Deals": "Combos",
     "🍛 दाल और सब्ज़ियाँ": "दाल-सब्ज़ी",
     "🍚 रायता / चावल / पुलाव / रोटी": "रोटी-चावल",
     "☕ चाय / फास्ट फूड": "चाय-मैगी",
@@ -610,6 +657,7 @@ function renderMenu() {
     const qOk = !q || item.name.toLowerCase().includes(q) || item.category.toLowerCase().includes(q);
     let fOk = true;
     if (quickFilter === "bestseller") fOk = Boolean(item.bestseller);
+    else if (quickFilter === "combos") fOk = item.category.includes("Combo");
     else if (quickFilter === "under50") fOk = item.price <= 50;
     else if (quickFilter === "saved") fOk = savedIds.has(item.id);
     else if (quickFilter === "chai") fOk = item.category.includes("चाय") || item.category.includes("नमकीन");
@@ -1247,6 +1295,39 @@ function renderKitchenMenu() {
     .join("");
 }
 
+function previewUploadPhoto(input, target) {
+  const file = input?.files?.[0];
+  if (!file) {
+    if (target === "new") pendingNewPhoto = "";
+    else pendingEditPhoto = "";
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 420;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+      if (target === "new") pendingNewPhoto = dataUrl;
+      else pendingEditPhoto = dataUrl;
+      showToast("📸 Photo ready!");
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
 async function addNewMenuItem() {
   const name = (document.getElementById("new-item-name").value || "").trim();
   const price = parseInt(document.getElementById("new-item-price").value, 10);
@@ -1254,16 +1335,21 @@ async function addNewMenuItem() {
   const bestseller = document.getElementById("new-item-best").checked;
   if (!name || !price || price < 1) { alert("Valid item name & price required"); return; }
   if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const payload = { name, price, category, bestseller };
+  if (pendingNewPhoto) payload.image_url = pendingNewPhoto;
   const res = await fetch("./api/menu", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
-    body: JSON.stringify({ name, price, category, bestseller }),
+    body: JSON.stringify(payload),
   });
   if (res.status === 401) { lockKitchen(); return; }
   if (res.ok) {
     document.getElementById("new-item-name").value = "";
     document.getElementById("new-item-price").value = "";
     document.getElementById("new-item-best").checked = false;
+    const ph = document.getElementById("new-item-photo");
+    if (ph) ph.value = "";
+    pendingNewPhoto = "";
     await loadMenu();
     showToast("✅ Dish added to live menu!");
   }
@@ -1272,6 +1358,9 @@ async function addNewMenuItem() {
 function openEditItemModal(id) {
   const m = menuItems.find((x) => x.id === id);
   if (!m) return;
+  pendingEditPhoto = "";
+  const ph = document.getElementById("edit-item-photo");
+  if (ph) ph.value = "";
   document.getElementById("edit-item-id").value = m.id;
   document.getElementById("edit-item-name").value = m.name;
   document.getElementById("edit-item-price").value = m.price;
@@ -1286,13 +1375,20 @@ async function saveEditMenuItem() {
   const price = parseInt(document.getElementById("edit-item-price").value, 10);
   const bestseller = document.getElementById("edit-item-best").checked;
   if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const payload = { id, name, price, bestseller };
+  if (pendingEditPhoto) payload.image_url = pendingEditPhoto;
   const res = await fetch("./api/menu/update", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
-    body: JSON.stringify({ id, name, price, bestseller }),
+    body: JSON.stringify(payload),
   });
   if (res.status === 401) { lockKitchen(); return; }
-  if (res.ok) { closeEditItemModal(); await loadMenu(); showToast("✅ Item updated!"); }
+  if (res.ok) {
+    pendingEditPhoto = "";
+    closeEditItemModal();
+    await loadMenu();
+    showToast("✅ Item updated!");
+  }
 }
 
 async function deleteMenuItem(id) {
@@ -1410,6 +1506,7 @@ async function loadAnalytics() {
       <div class="z-bar-row"><span>UPI / Paytm</span><strong>₹${a.payment_split?.UPI || 0}</strong></div>
       <div class="z-bar-row"><span>Cash on Delivery</span><strong>₹${a.payment_split?.Cash || 0}</strong></div>
       <div class="z-bar-row"><span>All-Time Revenue (${a.total_orders} orders • Avg ₹${a.avg_order_value})</span><strong>₹${a.total_revenue}</strong></div>
+      <div class="z-bar-row"><span>Database Storage</span><strong>${a.db_engine === "postgres" ? "☁️ PostgreSQL Cloud" : "💾 SQLite Local"}</strong></div>
     </div>
     <div class="order-card">
       <div class="z-opt-title">🏆 Top Selling Dishes</div>

@@ -40,6 +40,7 @@
           </div>
         </button>
         <div class="z-top-right">
+          <button id="theme-btn" class="z-icon-pill" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
           <button id="auth-nav-btn" class="z-profile-pill" onclick="openAuthModal()">👤 Login</button>
           <div class="z-veg-toggle" title="100% Pure Veg Kitchen">
             <span class="z-veg-lbl">VEG<br>MODE</span>
@@ -68,14 +69,14 @@
       <!-- Hero Promo Carousel -->
       <section class="z-hero-wrap">
         <div id="hero-carousel" class="z-hero-carousel">
-          <div class="z-hero-card red" onclick="jumpToCategory('☕ चाय / फास्ट फूड')">
+          <div class="z-hero-card red" onclick="jumpToCategory('🔥 Combo Deals')">
             <div class="z-hero-left">
-              <span class="z-hero-tag">LIMITED OFFER</span>
-              <div class="z-hero-title">FREE DELIVERY</div>
-              <div class="z-hero-sub" id="hero-banner-sub">On all orders • Use BABA10 for 10% OFF</div>
-              <span class="z-hero-cta">Order Now ▸</span>
+              <span class="z-hero-tag">SUPER SAVER</span>
+              <div class="z-hero-title">COMBO DEALS</div>
+              <div class="z-hero-sub" id="hero-banner-sub">Chai + Maggi & Thali Combos from ₹45</div>
+              <span class="z-hero-cta">View Combos ▸</span>
             </div>
-            <img src="./images/dish_18.jpg" alt="Kulhad Chai" class="z-hero-img" />
+            <img src="./images/dish_18.jpg" alt="Combo Deals" class="z-hero-img" />
           </div>
           <div class="z-hero-card orange" onclick="openAuthModal()">
             <div class="z-hero-left">
@@ -147,6 +148,7 @@
       <!-- Sticky Filter Chips -->
       <div class="z-filter-bar" id="filter-bar">
         <button class="z-filter-chip active" data-filter="all" onclick="setQuickFilter('all', this)">All</button>
+        <button class="z-filter-chip" data-filter="combos" onclick="setQuickFilter('combos', this)">🔥 Combos</button>
         <button class="z-filter-chip" data-filter="bestseller" onclick="setQuickFilter('bestseller', this)">★ Bestseller</button>
         <button class="z-filter-chip" data-filter="under50" onclick="setQuickFilter('under50', this)">Under ₹50</button>
         <button class="z-filter-chip" data-filter="saved" onclick="setQuickFilter('saved', this)">❤️ Saved</button>
@@ -225,6 +227,7 @@
               <input id="new-item-price" type="number" placeholder="Price (₹)" class="z-modal-input" />
             </div>
             <select id="new-item-cat" class="z-modal-input">
+              <option value="🔥 Combo Deals">🔥 Combo Deals</option>
               <option value="☕ चाय / फास्ट फूड">☕ चाय / फास्ट फूड</option>
               <option value="🍛 दाल और सब्ज़ियाँ">🍛 दाल और सब्ज़ियाँ</option>
               <option value="🍚 रायता / चावल / पुलाव / रोटी">🍚 रायता / चावल / पुलाव / रोटी</option>
@@ -232,6 +235,8 @@
               <option value="🥤 Cold Drinks">🥤 Cold Drinks</option>
               <option value="🍽️ अन्य आइटम">🍽️ अन्य आइटम</option>
             </select>
+            <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">📸 Dish Photo (Optional — auto-compressed)</label>
+            <input id="new-item-photo" type="file" accept="image/*" class="z-modal-input" onchange="previewUploadPhoto(this, 'new')" />
             <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;margin-bottom:8px;">
               <input id="new-item-best" type="checkbox" /> Mark as ★ Bestseller
             </label>
@@ -273,6 +278,7 @@
             <label class="muted" style="font-weight:700;">Offer Banner Text</label>
             <input id="set-banner" type="text" class="z-modal-input" style="margin-top:4px;" />
             <button class="z-primary-btn full-btn" style="margin-top:4px;" onclick="saveStoreSettings()">💾 Save Store Settings</button>
+            <a href="./qr.html" target="_blank" class="z-outline-btn full-btn" style="display:block;text-align:center;text-decoration:none;">🖨️ Print Counter & Table QR Standees</a>
           </div>
 
           <div class="order-card">
@@ -367,8 +373,9 @@
         </div>
         <div id="otp-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:6px;"></div>
         <button id="verify-otp-btn" class="z-primary-btn full-btn" style="margin-top:0" onclick="verifyOtp()">Verify & Login ✓</button>
-        <div style="text-align:center;margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
           <button type="button" id="resend-otp-btn" class="z-link-btn" onclick="requestOtp()">Resend OTP</button>
+          <button type="button" class="z-link-btn" style="color:#16A34A" onclick="requestWhatsappOtp()">📲 OTP on WhatsApp</button>
         </div>
       </div>
 
@@ -487,6 +494,8 @@
         <input id="edit-item-name" type="text" class="z-modal-input" style="margin-top:4px;" />
         <label class="muted" style="font-weight:700;">Price (₹)</label>
         <input id="edit-item-price" type="number" class="z-modal-input" style="margin-top:4px;" />
+        <label class="muted" style="font-weight:700;">📸 Update Dish Photo (Optional)</label>
+        <input id="edit-item-photo" type="file" accept="image/*" class="z-modal-input" style="margin-top:4px;" onchange="previewUploadPhoto(this, 'edit')" />
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-top:4px;">
           <input id="edit-item-best" type="checkbox" /> ★ Bestseller
         </label>
