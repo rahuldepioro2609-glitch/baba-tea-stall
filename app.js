@@ -388,26 +388,29 @@ async function gateRequestOtp() {
       body: JSON.stringify({ phone: raw }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      err.textContent = data.error || "Could not send OTP";
+    if (!res.ok || !data.sms_sent) {
+      if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
+      const demoBox = document.getElementById("gate-demo-otp");
+      if (demoBox) {
+        demoBox.innerHTML = "";
+        demoBox.classList.add("hidden");
+      }
+      err.textContent = data.error || "SMS OTP send nahi ho paya — dobara try karein";
       return;
     }
     pendingOtpPhone = data.phone;
     document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
     document.getElementById("gate-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
     const demoBox = document.getElementById("gate-demo-otp");
-    if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
-    if (data.demo_otp) {
-      demoBox.innerHTML = `📩 Instant OTP Code: <strong style="font-size:15px;letter-spacing:2px">${data.demo_otp}</strong>`;
-      demoBox.classList.remove("hidden");
-    } else {
+    if (demoBox) {
+      demoBox.innerHTML = "";
       demoBox.classList.add("hidden");
     }
     document.getElementById("gate-otp-input").value = "";
     document.getElementById("gate-step-phone").classList.add("hidden");
     document.getElementById("gate-step-otp").classList.remove("hidden");
     startGateResendCountdown();
-    showToast(data.sms_sent ? "📩 SMS OTP sent to +91 " + pendingOtpPhone : "📩 OTP ready for +91 " + pendingOtpPhone);
+    showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
   } catch (_) {
     err.textContent = "Server se connect nahi ho paya — dobara try karein";
   }
@@ -545,25 +548,29 @@ async function requestOtp() {
     body: JSON.stringify({ phone: raw }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    err.textContent = data.error || "Could not send OTP";
+  if (!res.ok || !data.sms_sent) {
+    if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
+    const demoBox = document.getElementById("demo-otp-box");
+    if (demoBox) {
+      demoBox.innerHTML = "";
+      demoBox.classList.add("hidden");
+    }
+    err.textContent = data.error || "SMS OTP send nahi ho paya — dobara try karein";
     return;
   }
   pendingOtpPhone = data.phone;
   document.getElementById("otp-phone-display").textContent = `+91 ${pendingOtpPhone}`;
   document.getElementById("auth-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
   const demoBox = document.getElementById("demo-otp-box");
-  if (data.demo_otp) {
-    demoBox.innerHTML = `📩 Instant OTP Code: <strong style="font-size:15px;letter-spacing:2px">${data.demo_otp}</strong>`;
-    demoBox.classList.remove("hidden");
-  } else {
+  if (demoBox) {
+    demoBox.innerHTML = "";
     demoBox.classList.add("hidden");
   }
   document.getElementById("auth-otp-input").value = "";
   document.getElementById("auth-step-phone").classList.add("hidden");
   document.getElementById("auth-step-otp").classList.remove("hidden");
   startResendCountdown();
-  showToast(data.sms_sent ? "📩 SMS OTP sent to +91 " + pendingOtpPhone : "📩 OTP ready for +91 " + pendingOtpPhone);
+  showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
 }
 
 function requestWhatsappOtp() {

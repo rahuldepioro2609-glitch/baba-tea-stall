@@ -283,7 +283,7 @@ def send_sms_otp(phone10, otp_code):
 
     if not FAST2SMS_API_KEY and not TWOFACTOR_API_KEY:
         last_err = "No FAST2SMS_API_KEY or TWOFACTOR_API_KEY configured"
-    return False, "demo", last_err
+    return False, "failed", last_err
 
 
 def send_sms_text(phone10, message):
@@ -670,7 +670,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 "menu_items": items_cnt,
                 "is_open": store["is_open"],
                 "db_engine": store["db_engine"],
-                "sms_provider": "fast2sms" if FAST2SMS_API_KEY else ("2factor" if TWOFACTOR_API_KEY else "demo"),
+                "sms_provider": "fast2sms" if FAST2SMS_API_KEY else ("2factor" if TWOFACTOR_API_KEY else "none"),
             })
             return
 
@@ -901,18 +901,34 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.close()
 
                 sent_real, mode, sms_err = send_sms_otp(phone, otp_code)
+                if not sent_real:
+                    try:
+                        db_del = get_db()
+                        db_del.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
+                        db_del.commit()
+                        db_del.close()
+                    except Exception:
+                        pass
+                    self._send_json(
+                        {
+                            "ok": False,
+                            "error": "SMS OTP send nahi ho paya. Thodi der baad dobara try karein.",
+                            "sms_mode": mode,
+                            "sms_sent": False,
+                            "sms_error": sms_err,
+                        },
+                        status=502,
+                    )
+                    return
+
                 resp = {
                     "ok": True,
                     "phone": phone,
                     "sms_mode": mode,
-                    "sms_sent": sent_real,
+                    "sms_sent": True,
                     "is_existing_user": bool(existing_user),
                     "expires_in": 300,
                 }
-                if not sent_real:
-                    resp["demo_otp"] = otp_code
-                    if sms_err:
-                        resp["sms_error"] = sms_err
                 self._send_json(resp)
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
