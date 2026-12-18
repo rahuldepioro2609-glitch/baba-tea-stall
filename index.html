@@ -25,6 +25,64 @@
     </div>
   </div>
 
+  <!-- Full-Screen Zomato-Style Login Screen (Shows right after Splash until logged in) -->
+  <div id="login-gate" class="login-gate hidden">
+    <div class="lg-shell">
+      <div class="lg-hero">
+        <div class="lg-hero-top">
+          <button type="button" class="lg-top-pill" onclick="openOwnerFromGate()">👨‍🍳 Owner</button>
+          <button type="button" class="lg-top-pill" onclick="skipLoginGate()">Skip</button>
+        </div>
+        <div class="lg-brand-center">
+          <div class="lg-logo-ring">
+            <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="lg-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
+          </div>
+          <h2 class="lg-title">Foodie Baba</h2>
+          <p class="lg-sub">Indore's Pure Veg Chai, Thali & Fast Food</p>
+          <div class="lg-coins-chip">🪙 Get <strong>25 FREE Foodie Coins</strong> on Login</div>
+        </div>
+      </div>
+
+      <div class="lg-body">
+        <div class="lg-divider"><span>LOG IN OR SIGN UP</span></div>
+
+        <!-- Gate Step 1: Mobile Number -->
+        <div id="gate-step-phone">
+          <div class="z-phone-wrap lg-phone-box">
+            <span class="z-cc">🇮🇳 +91</span>
+            <input id="gate-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter Phone Number" onkeydown="if(event.key==='Enter') gateRequestOtp()" />
+          </div>
+          <div id="gate-err" class="lg-err"></div>
+          <button type="button" id="gate-continue-btn" class="z-primary-btn full-btn lg-cta" onclick="gateRequestOtp()">Continue</button>
+        </div>
+
+        <!-- Gate Step 2: 6-Digit OTP -->
+        <div id="gate-step-otp" class="hidden">
+          <div class="lg-otp-head">
+            OTP sent to <strong id="gate-otp-phone"></strong>
+            <button type="button" class="z-link-btn" onclick="gateBackToPhone()">Change</button>
+          </div>
+          <div id="gate-demo-otp" class="z-demo-otp hidden"></div>
+          <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input" onkeydown="if(event.key==='Enter') gateVerifyOtp()" />
+          <div id="gate-name-wrap">
+            <input id="gate-name-input" type="text" placeholder="Your Name (e.g. Rahul Dhakad)" class="z-modal-input" />
+          </div>
+          <div id="gate-otp-err" class="lg-err"></div>
+          <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyOtp()">Verify & Open Menu ✓</button>
+          <div class="lg-otp-links">
+            <button type="button" id="gate-resend-btn" class="z-link-btn" onclick="gateRequestOtp()">Resend OTP</button>
+            <button type="button" class="z-link-btn" style="color:#047857" onclick="gateWhatsappOtp()">📲 OTP on WhatsApp</button>
+          </div>
+        </div>
+
+        <div class="lg-footer">
+          <p class="lg-terms">By continuing, you agree to Foodie Baba's Terms of Service & Privacy Policy</p>
+          <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Feedback -->
   <div id="z-toast" class="z-toast hidden"></div>
 

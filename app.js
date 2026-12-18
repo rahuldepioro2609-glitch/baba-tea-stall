@@ -40,6 +40,7 @@ const LS_AREA_KEY = "foodie_baba_area_v1";
 const LS_AUTH_TOKEN = "foodie_baba_auth_token";
 const LS_THEME_KEY = "foodie_baba_theme";
 const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
+const SS_GATE_SKIPPED = "foodie_baba_gate_skipped";
 
 let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
 let currentUser = null;
@@ -130,7 +131,146 @@ function updateAuthUI() {
   }
 }
 
+/* ================= FULL-SCREEN ZOMATO-STYLE LOGIN GATE ================= */
+function showLoginGate() {
+  const gate = document.getElementById("login-gate");
+  if (!gate) return;
+  gate.classList.remove("hidden", "gate-exit");
+  document.getElementById("gate-err").textContent = "";
+  document.getElementById("gate-otp-err").textContent = "";
+  document.getElementById("gate-step-phone").classList.remove("hidden");
+  document.getElementById("gate-step-otp").classList.add("hidden");
+}
+
+function hideLoginGate() {
+  const gate = document.getElementById("login-gate");
+  if (!gate || gate.classList.contains("hidden")) return;
+  gate.classList.add("gate-exit");
+  setTimeout(() => gate.classList.add("hidden"), 320);
+}
+
+function skipLoginGate() {
+  sessionStorage.setItem(SS_GATE_SKIPPED, "1");
+  hideLoginGate();
+}
+
+function openOwnerFromGate() {
+  sessionStorage.setItem(SS_GATE_SKIPPED, "1");
+  hideLoginGate();
+  switchView("kitchen");
+}
+
+function gateBackToPhone() {
+  document.getElementById("gate-step-otp").classList.add("hidden");
+  document.getElementById("gate-step-phone").classList.remove("hidden");
+}
+
+function startGateResendCountdown() {
+  const btn = document.getElementById("gate-resend-btn");
+  if (!btn) return;
+  clearInterval(resendTimer);
+  let left = 20;
+  btn.disabled = true;
+  btn.textContent = `Resend OTP in ${left}s`;
+  resendTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(resendTimer);
+      btn.disabled = false;
+      btn.textContent = "Resend OTP";
+    } else {
+      btn.textContent = `Resend OTP in ${left}s`;
+    }
+  }, 1000);
+}
+
+async function gateRequestOtp() {
+  const inp = document.getElementById("gate-phone-input");
+  const err = document.getElementById("gate-err");
+  const raw = (inp.value || "").replace(/\D/g, "").slice(-10);
+  err.textContent = "";
+  if (raw.length !== 10 || !/^[6-9]/.test(raw)) {
+    err.textContent = "Kripya sahi 10-digit mobile number darj karein";
+    return;
+  }
+  try {
+    const res = await fetch("./api/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: raw }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      err.textContent = data.error || "Could not send OTP";
+      return;
+    }
+    pendingOtpPhone = data.phone;
+    document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
+    document.getElementById("gate-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
+    const demoBox = document.getElementById("gate-demo-otp");
+    if (data.demo_otp) {
+      demoBox.innerHTML = `📩 Instant OTP Code: <strong style="font-size:15px;letter-spacing:2px">${data.demo_otp}</strong>`;
+      demoBox.classList.remove("hidden");
+    } else {
+      demoBox.classList.add("hidden");
+    }
+    document.getElementById("gate-otp-input").value = "";
+    document.getElementById("gate-step-phone").classList.add("hidden");
+    document.getElementById("gate-step-otp").classList.remove("hidden");
+    startGateResendCountdown();
+    showToast(data.sms_sent ? "📩 SMS OTP sent to +91 " + pendingOtpPhone : "📩 OTP ready for +91 " + pendingOtpPhone);
+  } catch (_) {
+    err.textContent = "Server se connect nahi ho paya — dobara try karein";
+  }
+}
+
+function gateWhatsappOtp() {
+  const phone = pendingOtpPhone || (document.getElementById("gate-phone-input")?.value || "").replace(/\D/g, "").slice(-10);
+  const msg = encodeURIComponent(`Hi Foodie Baba! Please verify my login OTP for mobile +91 ${phone || ""}.`);
+  const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
+  window.open(waBase + msg, "_blank");
+  showToast("📲 Opening WhatsApp for OTP...");
+}
+
+async function gateVerifyOtp() {
+  const otp = (document.getElementById("gate-otp-input").value || "").replace(/\D/g, "");
+  const name = (document.getElementById("gate-name-input").value || "").trim();
+  const err = document.getElementById("gate-otp-err");
+  err.textContent = "";
+  if (otp.length !== 6) {
+    err.textContent = "6-digit OTP darj karein";
+    return;
+  }
+  try {
+    const res = await fetch("./api/auth/verify-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: pendingOtpPhone, otp, name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      err.textContent = data.error || "OTP verification failed";
+      return;
+    }
+    authToken = data.token;
+    currentUser = data.user;
+    localStorage.setItem(LS_AUTH_TOKEN, authToken);
+    prefillUserFields();
+    updateAuthUI();
+    hideLoginGate();
+    renderCartModal();
+    renderTracker();
+    showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+  } catch (_) {
+    err.textContent = "Verification failed — dobara try karein";
+  }
+}
+
 function openAuthModal() {
+  if (!currentUser) {
+    showLoginGate();
+    return;
+  }
   const modal = document.getElementById("auth-modal");
   const title = document.getElementById("auth-modal-title");
   const stepPhone = document.getElementById("auth-step-phone");
@@ -291,9 +431,11 @@ async function logoutUser() {
   currentUser = null;
   useCoinsInCart = false;
   localStorage.removeItem(LS_AUTH_TOKEN);
+  sessionStorage.removeItem(SS_GATE_SKIPPED);
   updateAuthUI();
   closeAuthModal();
   renderCartModal();
+  showLoginGate();
   showToast("Logged out");
 }
 
@@ -417,9 +559,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   initDarkMode();
   initArea();
   initTableQrParam();
+  await loadCurrentUser();
+  if (!currentUser && !sessionStorage.getItem(SS_GATE_SKIPPED)) {
+    showLoginGate();
+  }
   await loadStore();
   await loadMenu();
-  await loadCurrentUser();
   await loadOrders();
   updateKitchenLockUI();
   setInterval(loadOrders, 5000);
