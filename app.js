@@ -30,6 +30,7 @@ let kitchenOrderFilter = "active";
 let soundEnabled = true;
 let lastKnownOrderCount = -1;
 let pendingOtpPhone = "";
+let pendingOtpNeedsName = false;
 let resendTimer = null;
 let selectedRating = 5;
 
@@ -399,8 +400,9 @@ async function gateRequestOtp() {
       return;
     }
     pendingOtpPhone = data.phone;
+    pendingOtpNeedsName = Boolean(data.needs_name ?? !data.is_existing_user);
     document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
-    document.getElementById("gate-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
+    document.getElementById("gate-name-wrap").classList.toggle("hidden", !pendingOtpNeedsName);
     const demoBox = document.getElementById("gate-demo-otp");
     if (demoBox) {
       demoBox.innerHTML = "";
@@ -432,6 +434,11 @@ async function gateVerifyOtp() {
   err.textContent = "";
   if (otp.length !== 6) {
     err.textContent = "6-digit OTP darj karein";
+    return;
+  }
+  if (pendingOtpNeedsName && !name) {
+    err.textContent = "Kripya apna naam darj karein";
+    document.getElementById("gate-name-input")?.focus();
     return;
   }
   try {
@@ -559,8 +566,9 @@ async function requestOtp() {
     return;
   }
   pendingOtpPhone = data.phone;
+  pendingOtpNeedsName = Boolean(data.needs_name ?? !data.is_existing_user);
   document.getElementById("otp-phone-display").textContent = `+91 ${pendingOtpPhone}`;
-  document.getElementById("auth-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
+  document.getElementById("auth-name-wrap").classList.toggle("hidden", !pendingOtpNeedsName);
   const demoBox = document.getElementById("demo-otp-box");
   if (demoBox) {
     demoBox.innerHTML = "";
@@ -588,6 +596,11 @@ async function verifyOtp() {
   err.textContent = "";
   if (otp.length !== 6) {
     err.textContent = "6-digit OTP darj karein";
+    return;
+  }
+  if (pendingOtpNeedsName && !name) {
+    err.textContent = "Kripya apna naam darj karein";
+    document.getElementById("auth-name-input")?.focus();
     return;
   }
   const res = await fetch("./api/auth/verify-otp", {

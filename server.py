@@ -936,12 +936,15 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     )
                     return
 
+                existing_name = ((existing_user or {}).get("name") or "").strip()
+                needs_name = (not is_admin_phone(phone)) and (not existing_user or existing_name in ("", "Foodie Guest"))
                 resp = {
                     "ok": True,
                     "phone": phone,
                     "sms_mode": mode,
                     "sms_sent": True,
                     "is_existing_user": bool(existing_user),
+                    "needs_name": needs_name,
                     "expires_in": 300,
                 }
                 self._send_json(resp)
@@ -986,8 +989,15 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Galat OTP — please check and try again"}, status=400)
                     return
 
-                db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
                 existing = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
+                existing_name = ((existing or {}).get("name") or "").strip()
+                needs_name = (not is_admin_phone(phone)) and (not existing or existing_name in ("", "Foodie Guest"))
+                if needs_name and not name_in:
+                    db.close()
+                    self._send_json({"error": "Kripya apna naam darj karein"}, status=400)
+                    return
+
+                db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
                 is_new = False
                 referral_bonus = 0
                 if existing:
