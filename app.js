@@ -1262,6 +1262,8 @@ function renderMenu() {
   if (sortVal === "price_asc") filtered.sort((a, b) => a.price - b.price);
   else if (sortVal === "price_desc") filtered.sort((a, b) => b.price - a.price);
   else if (sortVal === "rating") filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  // Always show available (in-stock) food on top and disabled/out-of-stock items at the bottom
+  filtered.sort((a, b) => (b.in_stock ? 1 : 0) - (a.in_stock ? 1 : 0));
 
   const groups = {};
   filtered.forEach((item) => {
@@ -1269,7 +1271,14 @@ function renderMenu() {
     groups[item.category].push(item);
   });
 
-  list.innerHTML = Object.entries(groups)
+  // Also keep categories with available items above categories where everything is disabled
+  const orderedGroups = Object.entries(groups).sort(([, aItems], [, bItems]) => {
+    const aAvail = aItems.some((it) => it.in_stock) ? 1 : 0;
+    const bAvail = bItems.some((it) => it.in_stock) ? 1 : 0;
+    return bAvail - aAvail;
+  });
+
+  list.innerHTML = orderedGroups
     .map(([cat, items], gIdx) => {
       const rowsHtml = items
         .map((item) => {
@@ -1997,11 +2006,13 @@ function renderKitchenOrders() {
 /* Owner Menu CRUD */
 function renderKitchenMenu() {
   const q = (document.getElementById("kitchen-search")?.value || "").trim().toLowerCase();
-  const filtered = menuItems.filter((m) => !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
+  const filtered = menuItems
+    .filter((m) => !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q))
+    .sort((a, b) => (b.in_stock ? 1 : 0) - (a.in_stock ? 1 : 0));
   document.getElementById("kitchen-menu").innerHTML = filtered
     .map(
       (m) => `
-      <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px;${m.in_stock ? "" : "opacity:0.62;"}">
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
           <img src="${m.image_url}" alt="${esc(m.name)}" class="kitchen-thumb" loading="lazy" />
           <div style="min-width:0">
