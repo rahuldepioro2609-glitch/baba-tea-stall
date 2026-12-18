@@ -1309,3 +1309,4 @@ body.dark .z-bill-savings {
   padding: 4px;
   opacity: 0.72;
 }
+body.dark .lg-otp-num { color: #ECFDF5; word-break: break-all; }

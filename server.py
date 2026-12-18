@@ -1209,7 +1209,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"ok": False, "needs_verification": True, "email": email, "error": "Pehle email OTP se verify karein. Naya OTP bhej diya gaya hai."})
                     return
                 token = secrets.token_hex(32)
-                db.execute("INSERT INTO auth_tokens (token, phone, created_at, expires_at) VALUES (?, ?, ?, ?)", (token, user["phone"], now, now + 86400 * 30))
+                db.execute("INSERT INTO auth_tokens (token, phone, expires_at) VALUES (?, ?, ?)", (token, user["phone"], now + 86400 * 30))
                 db.execute("UPDATE users SET last_login = ? WHERE phone = ?", (now, user["phone"]))
                 db.commit()
                 user["orders_count"] = int(db.scalar("SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'", (f"%{user['phone']}%",)))
@@ -1269,7 +1269,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.execute("UPDATE users SET email_verified = 1, last_login = ? WHERE phone = ?", (now, user["phone"]))
                 db.execute("DELETE FROM email_otps WHERE email = ?", (email,))
                 token = secrets.token_hex(32)
-                db.execute("INSERT INTO auth_tokens (token, phone, created_at, expires_at) VALUES (?, ?, ?, ?)", (token, user["phone"], now, now + 86400 * 30))
+                db.execute("INSERT INTO auth_tokens (token, phone, expires_at) VALUES (?, ?, ?)", (token, user["phone"], now + 86400 * 30))
                 db.commit()
                 updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
                 updated["orders_count"] = int(db.scalar("SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'", (f"%{updated['phone']}%",)))
