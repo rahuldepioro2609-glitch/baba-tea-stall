@@ -997,8 +997,9 @@ async function loadOrders() {
             if (prev && prev !== ord.status && (!myPhone || op === myPhone)) {
               const title = `Foodie Baba • ${ord.order_code}`;
               const body = ord.status === "Ready" ? "Aapka order READY hai! Counter/Table par le lein." : `Order status update: ${ord.status}`;
-              showToast(`🔔 ${ord.order_code}: ${ord.status}`);
+              showToast(`🔔 ${ord.order_code}: ${ord.status === "Served" ? "Delivered" : ord.status}`);
               playNewOrderBeep();
+              if (["Delivered", "Served", "Cancelled"].includes(ord.status)) loadCurrentUser();
               if ("Notification" in window && Notification.permission === "granted") {
                 try { new Notification(title, { body, icon: "./images/foodie-baba-logo.png" }); } catch (_) {}
               }
@@ -1930,7 +1931,7 @@ function renderTracker() {
           </div>
           <div class="muted">${esc(o.customer_name)} • ${esc(o.table_or_address)} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
-          ${!isCancelled && o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
+          ${!isCancelled && o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins ${normStatus === "Delivered" ? "credited ✓" : "will be added on delivery"}</div>` : ""}
           ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${esc(o.payment_utr)}</div>` : ""}
           ${o.status === "Placed" ? (() => {
             const rem = getOrderAcceptRemaining(o.created_at);

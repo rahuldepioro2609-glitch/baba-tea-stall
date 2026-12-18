@@ -414,11 +414,10 @@ def auto_cancel_expired_orders(db):
         )
         c_phone = normalize_phone(row.get("customer_phone"))
         c_used = int(row.get("coins_used") or 0)
-        c_earned = int(row.get("coins_earned") or 0)
-        if c_phone and (c_used > 0 or c_earned > 0):
+        if c_phone and c_used > 0:
             u_row = db.fetchone("SELECT coins FROM users WHERE phone = ?", (c_phone,))
             if u_row:
-                new_coins = max(0, int(u_row.get("coins") or 0) + c_used - c_earned)
+                new_coins = max(0, int(u_row.get("coins") or 0) + c_used)
                 db.execute("UPDATE users SET coins = ? WHERE phone = ?", (new_coins, c_phone))
     db.commit()
     return len(expired)
@@ -1853,7 +1852,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 total = max(0, subtotal - discount - coins_used + delivery_fee)
                 if auth_user:
                     coins_earned = max(1, total // 10)
-                    new_balance = max(0, int(auth_user["coins"]) - coins_used + coins_earned)
+                    new_balance = max(0, int(auth_user["coins"]) - coins_used)
                     db.execute(
                         "UPDATE users SET coins = ?, name = COALESCE(NULLIF(?, ''), name), address = COALESCE(NULLIF(?, ''), address) WHERE phone = ?",
                         (new_balance, customer_name[:80], table_or_address[:200], auth_user["phone"]),
@@ -1928,14 +1927,21 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Yeh order cancel ho chuka hai (5 min verify limit expire ho gayi thi)."}, status=400)
                     return
                 db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
-                if status == "Cancelled" and prev_status != "Cancelled":
-                    c_phone = normalize_phone(ord_row.get("customer_phone"))
-                    c_used = int(ord_row.get("coins_used") or 0)
-                    c_earned = int(ord_row.get("coins_earned") or 0)
-                    if c_phone and (c_used > 0 or c_earned > 0):
+                completed_statuses = ("Delivered", "Served")
+                c_phone = normalize_phone(ord_row.get("customer_phone"))
+                c_used = int(ord_row.get("coins_used") or 0)
+                c_earned = int(ord_row.get("coins_earned") or 0)
+                if status in completed_statuses and prev_status not in completed_statuses:
+                    if c_phone and c_earned > 0:
                         u_row = db.fetchone("SELECT coins FROM users WHERE phone = ?", (c_phone,))
                         if u_row:
-                            adj = max(0, int(u_row["coins"] or 0) + c_used - c_earned)
+                            db.execute("UPDATE users SET coins = ? WHERE phone = ?", (int(u_row["coins"] or 0) + c_earned, c_phone))
+                elif status == "Cancelled" and prev_status != "Cancelled":
+                    deduct_earned = c_earned if prev_status in completed_statuses else 0
+                    if c_phone and (c_used > 0 or deduct_earned > 0):
+                        u_row = db.fetchone("SELECT coins FROM users WHERE phone = ?", (c_phone,))
+                        if u_row:
+                            adj = max(0, int(u_row["coins"] or 0) + c_used - deduct_earned)
                             db.execute("UPDATE users SET coins = ? WHERE phone = ?", (adj, c_phone))
                 db.commit()
                 db.close()
