@@ -712,7 +712,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
 
         if path.endswith("/api/reviews"):
             db = get_db()
-            rows = db.fetchall("SELECT * FROM reviews ORDER BY id DESC LIMIT 30")
+            rows = db.fetchall("SELECT id, order_code, customer_name, rating, comment, created_at FROM reviews ORDER BY id DESC LIMIT 30")
             rev = db.fetchone("SELECT COUNT(*) AS cnt, AVG(rating) AS avg_r FROM reviews")
             db.close()
             cnt = int(rev["cnt"]) if rev and rev["cnt"] else 0
@@ -753,15 +753,19 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 "Address/Table", "Items", "Subtotal", "Coupon Discount", "Coins Used",
                 "Packing Fee", "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
             ])
+            def _csv_safe(v):
+                s = str(v if v is not None else "")
+                return "'" + s if s and s[0] in ("=", "+", "-", "@", "\t", "\r") else s
+
             for r in rows:
                 items = json.loads(r["items_json"])
                 items_str = "; ".join(f"{i['qty']}x {i['name']}" for i in items)
                 dt_str = datetime.fromtimestamp(r["created_at"], IST).strftime("%Y-%m-%d %H:%M")
                 writer.writerow([
-                    r["order_code"], dt_str, r["customer_name"], r["customer_phone"],
-                    r["order_mode"], r["table_or_address"], items_str, r["subtotal"],
+                    _csv_safe(r["order_code"]), dt_str, _csv_safe(r["customer_name"]), _csv_safe(r["customer_phone"]),
+                    _csv_safe(r["order_mode"]), _csv_safe(r["table_or_address"]), _csv_safe(items_str), r["subtotal"],
                     r["discount"], r["coins_used"], r["delivery_fee"], r["total"],
-                    r["payment_method"], r["payment_status"], r["status"], r["cooking_instructions"]
+                    _csv_safe(r["payment_method"]), _csv_safe(r["payment_status"]), _csv_safe(r["status"]), _csv_safe(r["cooking_instructions"])
                 ])
             self._send_csv(buf.getvalue(), "foodie_baba_orders.csv")
             return
@@ -781,7 +785,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 else:
                     rows = db.fetchall("SELECT * FROM orders ORDER BY id DESC LIMIT 100")
             else:
-                target_phone = (auth_user["phone"] if auth_user else "") or re.sub(r"\D", "", phone)[-10:]
+                target_phone = auth_user["phone"] if auth_user else ""
                 if target_phone:
                     rows = db.fetchall(
                         "SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC LIMIT 50",
@@ -1202,6 +1206,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                         return
                     dtype = data.get("discount_type") if data.get("discount_type") in ("percent", "flat") else "flat"
                     dval = max(1, int(data.get("discount_value", 10)))
+                    if dtype == "percent":
+                        dval = min(100, dval)
                     min_ord = max(0, int(data.get("min_order", 0)))
                     max_disc = max(dval, int(data.get("max_discount", dval)))
                     desc = str(data.get("description") or f"{dval}{'%' if dtype=='percent' else '₹'} OFF (min ₹{min_ord})").strip()
@@ -1266,7 +1272,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 if image_url and not (image_url.startswith("./images/") or image_url.startswith("data:image/")):
                     image_url = ""
                 bestseller = 1 if data.get("bestseller") else 0
-                in_stock = 1 if data.get("in_stock", True) else 0
+                in_stock_val = (1 if data.get("in_stock") else 0) if "in_stock" in data else None
                 if not name or price < 1:
                     self._send_json({"error": "Valid name and price required"}, status=400)
                     return
@@ -1277,10 +1283,11 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     SET name = ?, price = ?,
                         category = COALESCE(NULLIF(?, ''), category),
                         image_url = COALESCE(NULLIF(?, ''), image_url),
-                        bestseller = ?, in_stock = ?
+                        bestseller = ?,
+                        in_stock = COALESCE(?, in_stock)
                     WHERE id = ?
                     """,
-                    (name, price, category, image_url, bestseller, in_stock, item_id),
+                    (name, price, category, image_url, bestseller, in_stock_val, item_id),
                 )
                 db.commit()
                 updated = cur.rowcount
@@ -1477,12 +1484,22 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Invalid status"}, status=400)
                     return
                 db = get_db()
-                ord_row = db.fetchone("SELECT id, order_code, customer_name, customer_phone, total FROM orders WHERE id = ?", (order_id,))
+                ord_row = db.fetchone("SELECT id, order_code, customer_name, customer_phone, total, status, coins_used, coins_earned FROM orders WHERE id = ?", (order_id,))
                 if not ord_row:
                     db.close()
                     self._send_json({"error": "Order not found"}, status=404)
                     return
+                prev_status = ord_row.get("status") or ""
                 db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
+                if status == "Cancelled" and prev_status != "Cancelled":
+                    c_phone = normalize_phone(ord_row.get("customer_phone"))
+                    c_used = int(ord_row.get("coins_used") or 0)
+                    c_earned = int(ord_row.get("coins_earned") or 0)
+                    if c_phone and (c_used > 0 or c_earned > 0):
+                        u_row = db.fetchone("SELECT coins FROM users WHERE phone = ?", (c_phone,))
+                        if u_row:
+                            adj = max(0, int(u_row["coins"] or 0) + c_used - c_earned)
+                            db.execute("UPDATE users SET coins = ? WHERE phone = ?", (adj, c_phone))
                 db.commit()
                 db.close()
                 oc = ord_row["order_code"]

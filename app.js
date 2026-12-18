@@ -122,7 +122,7 @@ async function loadCurrentUser() {
       const data = await res.json();
       currentUser = data.user || null;
       prefillUserFields();
-    } else {
+    } else if (res.status === 401) {
       authToken = "";
       currentUser = null;
       localStorage.removeItem(LS_AUTH_TOKEN);
@@ -397,6 +397,8 @@ function startGateResendCountdown() {
 }
 
 async function gateRequestOtp() {
+  const btn = document.getElementById("gate-continue-btn");
+  if (btn && btn.disabled) return;
   const inp = document.getElementById("gate-phone-input");
   const err = document.getElementById("gate-err");
   const raw = (inp.value || "").replace(/\D/g, "").slice(-10);
@@ -405,6 +407,7 @@ async function gateRequestOtp() {
     err.textContent = "Kripya sahi 10-digit mobile number darj karein";
     return;
   }
+  if (btn) btn.disabled = true;
   try {
     const res = await fetch("./api/auth/send-otp", {
       method: "POST",
@@ -438,6 +441,8 @@ async function gateRequestOtp() {
     showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
   } catch (_) {
     err.textContent = "Server se connect nahi ho paya — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -450,6 +455,8 @@ function gateWhatsappOtp() {
 }
 
 async function gateVerifyOtp() {
+  const btn = document.getElementById("gate-verify-btn");
+  if (btn && btn.disabled) return;
   const otp = (document.getElementById("gate-otp-input").value || "").replace(/\D/g, "");
   const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
   const err = document.getElementById("gate-otp-err");
@@ -458,6 +465,7 @@ async function gateVerifyOtp() {
     err.textContent = "6-digit OTP darj karein";
     return;
   }
+  if (btn) btn.disabled = true;
   try {
     const res = await fetch("./api/auth/verify-otp", {
       method: "POST",
@@ -499,10 +507,14 @@ async function gateVerifyOtp() {
     }
   } catch (_) {
     err.textContent = "Verification failed — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
 async function gateSaveName() {
+  const btn = document.getElementById("gate-name-btn");
+  if (btn && btn.disabled) return;
   const nameInp = document.getElementById("gate-name-input");
   const name = (nameInp?.value || "").trim();
   const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
@@ -513,6 +525,7 @@ async function gateSaveName() {
     nameInp?.focus();
     return;
   }
+  if (btn) btn.disabled = true;
   try {
     const res = await fetch("./api/auth/profile", {
       method: "POST",
@@ -539,6 +552,8 @@ async function gateSaveName() {
     }
   } catch (_) {
     if (err) err.textContent = "Server se connect nahi ho paya — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
@@ -663,11 +678,6 @@ async function verifyOtp() {
     err.textContent = "6-digit OTP darj karein";
     return;
   }
-  if (pendingOtpNeedsName && !name) {
-    err.textContent = "Kripya apna naam darj karein";
-    document.getElementById("auth-name-input")?.focus();
-    return;
-  }
   const res = await fetch("./api/auth/verify-otp", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -721,11 +731,23 @@ async function logoutUser() {
   }
   authToken = "";
   currentUser = null;
+  orders = [];
+  cart = [];
+  appliedCoupon = { code: "", discount: 0 };
   useCoinsInCart = false;
+  lastKnownOrderCount = -1;
+  lastOrderStatuses = {};
+  lastConfirmedOrder = null;
+  ["cust-name", "cust-phone", "cust-loc", "cust-notes", "tracker-phone-filter", "gate-otp-input", "gate-name-input", "gate-ref-input"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
   localStorage.removeItem(LS_AUTH_TOKEN);
   updateAuthUI();
+  updateCartBar();
   closeAuthModal();
   renderCartModal();
+  renderTracker();
   setAppUnlocked(false);
   showToast("Logged out");
 }
@@ -1023,8 +1045,9 @@ async function loadMenu() {
 
 async function loadOrders() {
   if (apiMode) {
+    if (!authToken || !currentUser) return;
     try {
-      const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+      const headers = { Authorization: `Bearer ${authToken}` };
       const res = await fetch("./api/orders", { headers });
       if (res.ok) {
         const data = await res.json();
@@ -1629,7 +1652,9 @@ function renderCartModal() {
   if (idEl) idEl.textContent = getUpiId();
 }
 
+let isPlacingOrder = false;
 async function placeOrder(sendWhatsapp) {
+  if (isPlacingOrder) return;
   if (!storeSettings.is_open) { alert("Shop is currently closed for new orders."); return; }
   if (!cart.length) return;
   const name = (document.getElementById("cust-name").value || "").trim();
@@ -1638,6 +1663,10 @@ async function placeOrder(sendWhatsapp) {
   const notes = (document.getElementById("cust-notes").value || "").trim();
   const payment_utr = (document.getElementById("upi-utr-input")?.value || "").trim();
   if (!name || !phone || !loc) { alert("कृपया अपना नाम, मोबाइल नंबर और लोकेशन/टेबल नंबर भरें।"); return; }
+  isPlacingOrder = true;
+  const placeBtn = document.getElementById("place-order-btn");
+  if (placeBtn) placeBtn.disabled = true;
+  try {
 
   const itemsSnapshot = [...cart];
   const subtotal = getCartSubtotal();
@@ -1723,6 +1752,10 @@ async function placeOrder(sendWhatsapp) {
       try { Notification.requestPermission().catch(() => {}); } catch (_) {}
     }
     openOrderConfirmModal(lastConfirmedOrder || { order_code: `FB-${String(Math.floor(Date.now() / 1000) % 10000).padStart(4, "0")}`, total, order_mode: orderMode, table_or_address: loc });
+  }
+  } finally {
+    isPlacingOrder = false;
+    if (placeBtn) placeBtn.disabled = false;
   }
 }
 
@@ -1812,6 +1845,7 @@ function printKot(orderId) {
       <div>Subtotal: ₹${esc(o.subtotal)}</div>
       ${o.discount ? `<div>Discount (${esc(o.coupon_code)}): -₹${esc(o.discount)}</div>` : ""}
       ${o.coins_used ? `<div>Foodie Coins: -₹${esc(o.coins_used)}</div>` : ""}
+      ${o.delivery_fee > 0 ? `<div>Packing Charge: ₹${esc(o.delivery_fee)}</div>` : ""}
       <div><strong>TOTAL: ₹${esc(o.total)}</strong> (${esc(o.payment_method)} - ${esc(o.payment_status || "Pending")})</div><hr>
       <div style="text-align:center;font-size:11px">Thank you for ordering at Foodie Baba!</div>
       <script>window.print();</script>
