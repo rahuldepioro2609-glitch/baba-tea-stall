@@ -592,8 +592,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
 
     def _read_json(self):
         length = int(self.headers.get("Content-Length", "0"))
-        if length > 450_000:
-            raise ValueError("Payload too large (max 450KB)")
+        if length < 0 or length > 450_000:
+            raise ValueError("Invalid payload length (max 450KB)")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
 
@@ -1238,7 +1238,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Valid item name and price required"}, status=400)
                     return
                 image_url = str(data.get("image_url") or "./images/baba-tea-icon-192.png").strip()
-                if not (image_url.startswith("./images/") or image_url.startswith("data:image/")):
+                safe_data_img = image_url.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"))
+                if not (image_url.startswith("./images/") or safe_data_img):
                     image_url = "./images/baba-tea-icon-192.png"
                 bestseller = 1 if data.get("bestseller") else 0
                 customizable = 1 if data.get("customizable") else 0
@@ -1269,7 +1270,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 price = int(data.get("price", 0))
                 category = str(data.get("category") or "").strip()
                 image_url = str(data.get("image_url") or "").strip()
-                if image_url and not (image_url.startswith("./images/") or image_url.startswith("data:image/")):
+                safe_data_img = image_url.startswith(("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,"))
+                if image_url and not (image_url.startswith("./images/") or safe_data_img):
                     image_url = ""
                 bestseller = 1 if data.get("bestseller") else 0
                 in_stock_val = (1 if data.get("in_stock") else 0) if "in_stock" in data else None

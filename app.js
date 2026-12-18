@@ -40,11 +40,9 @@ const LS_SAVED_KEY = "foodie_baba_saved_v1";
 const LS_AREA_KEY = "foodie_baba_area_v1";
 const LS_AUTH_TOKEN = "foodie_baba_auth_token";
 const LS_THEME_KEY = "foodie_baba_theme";
-const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
 
 let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
 let currentUser = null;
-let kitchenPin = "";
 let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
 let pendingNewPhoto = "";
 let pendingEditPhoto = "";
@@ -768,16 +766,7 @@ function updateKitchenLockUI() {
   }
 }
 
-async function unlockKitchen() {
-  if (!isAdminUser()) {
-    showToast("🔒 Sirf Admin mobile number OTP login se access milega");
-  }
-  updateKitchenLockUI();
-}
-
 function lockKitchen() {
-  kitchenPin = "";
-  sessionStorage.removeItem(SS_KITCHEN_PIN);
   if (isAdminUser()) {
     logoutUser();
   } else {
@@ -991,7 +980,7 @@ function applyStoreUI() {
         <span class="z-offer-ic">🏷️</span>
         <div>
           <div class="z-offer-title">${storeSettings.delivery_fee === 0 ? "DIRECT CAFE ORDER" : `PACKING ₹${storeSettings.delivery_fee}`}</div>
-          <div class="z-offer-sub">${storeSettings.banner_text || "Zero extra fees • Fresh from Foodie Baba"}</div>
+          <div class="z-offer-sub">${esc(storeSettings.banner_text || "Zero extra fees • Fresh from Foodie Baba")}</div>
         </div>
       </div>`;
     const couponChips = publicCoupons
@@ -1000,8 +989,8 @@ function applyStoreUI() {
         <div class="z-offer-chip blue">
           <span class="z-offer-ic">🎟️</span>
           <div>
-            <div class="z-offer-title">USE ${c.code}</div>
-            <div class="z-offer-sub">${c.description}</div>
+            <div class="z-offer-title">USE ${esc(c.code)}</div>
+            <div class="z-offer-sub">${esc(c.description)}</div>
           </div>
         </div>`
       )
@@ -2300,8 +2289,8 @@ async function loadOwnerCoupons() {
       (c) => `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F3F4F6">
         <div>
-          <div style="font-weight:800;font-size:13.5px">${c.code}</div>
-          <div class="muted">${c.description}</div>
+          <div style="font-weight:800;font-size:13.5px">${esc(c.code)}</div>
+          <div class="muted">${esc(c.description)}</div>
         </div>
         <div style="display:flex;gap:5px">
           <button class="z-ghost-btn" onclick="manageCoupon('toggle', ${c.id}, ${c.active ? 0 : 1})">${c.active ? "✅ On" : "⏸️ Off"}</button>
