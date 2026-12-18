@@ -1460,156 +1460,11 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": str(e)}, status=400)
             return
 
-        if path.endswith("/api/auth/send-otp"):
-            try:
-                data = self._read_json()
-                phone = normalize_phone(data.get("phone"))
-                if not phone:
-                    self._send_json({"error": "Please enter a valid 10-digit Indian mobile number"}, status=400)
-                    return
-                now = int(time.time())
-                db = get_db()
-                prev = db.fetchone("SELECT last_sent FROM otp_sessions WHERE phone = ?", (phone,))
-                if prev and (now - int(prev["last_sent"])) < 15:
-                    wait_s = 15 - (now - int(prev["last_sent"]))
-                    db.close()
-                    self._send_json({"error": f"Please wait {wait_s}s before requesting another OTP"}, status=429)
-                    return
-
-                otp_code = f"{secrets.randbelow(900000) + 100000}"
-                db.upsert("otp_sessions", ["phone"], {
-                    "phone": phone,
-                    "otp_code": otp_code,
-                    "expires_at": now + 300,
-                    "attempts": 0,
-                    "last_sent": now,
-                })
-                existing_user = db.fetchone("SELECT name FROM users WHERE phone = ?", (phone,))
-                db.commit()
-                db.close()
-
-                sent_real, mode, sms_err = send_sms_otp(phone, otp_code)
-                if not sent_real:
-                    try:
-                        db_del = get_db()
-                        db_del.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
-                        db_del.commit()
-                        db_del.close()
-                    except Exception:
-                        pass
-                    self._send_json(
-                        {
-                            "ok": False,
-                            "error": "SMS OTP send nahi ho paya. Thodi der baad dobara try karein.",
-                            "sms_mode": mode,
-                            "sms_sent": False,
-                            "sms_error": sms_err,
-                        },
-                        status=502,
-                    )
-                    return
-
-                existing_name = ((existing_user or {}).get("name") or "").strip()
-                needs_name = (not is_admin_phone(phone)) and (not existing_user or existing_name in ("", "Foodie Guest"))
-                resp = {
-                    "ok": True,
-                    "phone": phone,
-                    "sms_mode": mode,
-                    "sms_sent": True,
-                    "is_existing_user": bool(existing_user),
-                    "needs_name": needs_name,
-                    "expires_in": 300,
-                }
-                self._send_json(resp)
-            except Exception as e:
-                self._send_json({"error": str(e)}, status=400)
-            return
-
-        if path.endswith("/api/auth/verify-otp"):
-            try:
-                data = self._read_json()
-                phone = normalize_phone(data.get("phone"))
-                otp = re.sub(r"\D", "", str(data.get("otp") or ""))
-                name_in = str(data.get("name") or "").strip()[:80]
-                ref_in = re.sub(r"[^A-Za-z0-9]", "", str(data.get("referral_code") or "")).upper()[:12]
-                if not phone or len(otp) != 6:
-                    self._send_json({"error": "Valid mobile number and 6-digit OTP required"}, status=400)
-                    return
-
-                now = int(time.time())
-                db = get_db()
-                sess = db.fetchone("SELECT * FROM otp_sessions WHERE phone = ?", (phone,))
-                if not sess:
-                    db.close()
-                    self._send_json({"error": "OTP not requested or expired. Please request again."}, status=400)
-                    return
-                if now > int(sess["expires_at"]):
-                    db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
-                    db.commit()
-                    db.close()
-                    self._send_json({"error": "OTP expired. Please request a new OTP."}, status=400)
-                    return
-                if int(sess["attempts"]) >= 5:
-                    db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
-                    db.commit()
-                    db.close()
-                    self._send_json({"error": "Too many wrong attempts. Request a fresh OTP."}, status=429)
-                    return
-                if sess["otp_code"] != otp:
-                    db.execute("UPDATE otp_sessions SET attempts = attempts + 1 WHERE phone = ?", (phone,))
-                    db.commit()
-                    db.close()
-                    self._send_json({"error": "Galat OTP — please check and try again"}, status=400)
-                    return
-
-                existing = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
-                db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
-                is_new = False
-                referral_bonus = 0
-                if existing:
-                    new_name = name_in or existing["name"]
-                    db.execute("UPDATE users SET name = ?, last_login = ? WHERE phone = ?", (new_name, now, phone))
-                else:
-                    is_new = True
-                    referred_by = ""
-                    if ref_in:
-                        referrer = db.fetchone(
-                            "SELECT phone, coins FROM users WHERE UPPER(referral_code) = ? AND phone != ?",
-                            (ref_in, phone),
-                        )
-                        if referrer:
-                            referred_by = referrer["phone"]
-                            referral_bonus = 25
-                            db.execute(
-                                "UPDATE users SET coins = coins + 25 WHERE phone = ?",
-                                (referrer["phone"],),
-                            )
-                    db.execute(
-                        "INSERT INTO users (phone, name, address, coins, referral_code, referred_by, created_at, last_login) VALUES (?, ?, '', ?, ?, ?, ?, ?)",
-                        (phone, name_in or "", 25 + referral_bonus, make_referral_code(phone), referred_by, now, now),
-                    )
-
-                token = secrets.token_urlsafe(32)
-                db.execute(
-                    "INSERT INTO auth_tokens (token, phone, expires_at) VALUES (?, ?, ?)",
-                    (token, phone, now + 30 * 86400),
-                )
-                db.commit()
-                user = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
-                user["orders_count"] = int(
-                    db.scalar(
-                        "SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'",
-                        (f"%{phone}%",),
-                    )
-                )
-                user = ensure_user_referral(db, user)
-                user["is_admin"] = is_admin_user(phone, user.get("email", ""))
-                final_name = (user.get("name") or "").strip()
-                needs_name = (not user["is_admin"]) and (final_name in ("", "Foodie Guest"))
-                db.close()
-                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new, "needs_name": needs_name, "referral_bonus": referral_bonus})
-            except Exception as e:
-                self._send_json({"error": str(e)}, status=400)
+        if path.endswith("/api/auth/send-otp") or path.endswith("/api/auth/verify-otp"):
+            self._send_json(
+                {"error": "SMS OTP login band kar diya gaya hai. Kripya Email & Password se Log In / Sign Up karein."},
+                status=410,
+            )
             return
 
         if path.endswith("/api/auth/profile"):
@@ -1911,6 +1766,11 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
             try:
                 data = self._read_json()
                 db = get_db()
+                auth_user = self._get_current_user(db)
+                if not auth_user:
+                    db.close()
+                    self._send_json({"error": "Order place karne ke liye pehle Log In karein."}, status=401)
+                    return
                 store = load_store_settings(db)
                 if not store["is_open"]:
                     db.close()
@@ -1931,11 +1791,13 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 order_mode = str(data.get("order_mode") or "Dine-In").strip()
                 payment_method = str(data.get("payment_method") or "UPI").strip()
 
+                if not auth_user.get("is_admin"):
+                    customer_phone = auth_user["phone"]
                 if not customer_name or not customer_phone or not table_or_address:
                     db.close()
                     self._send_json({"error": "Name, phone, and address/table are required"}, status=400)
                     return
-                if order_mode not in ("Delivery", "Dine-In", "Takeaway"):
+                if order_mode not in ("Dine-In", "Takeaway"):
                     order_mode = "Dine-In"
                 if payment_method not in ("UPI", "Cash", "Card"):
                     payment_method = "UPI"
@@ -1978,7 +1840,6 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": coupon_err}, status=400)
                     return
 
-                auth_user = self._get_current_user(db)
                 coins_used = 0
                 coins_earned = 0
                 if auth_user and data.get("use_coins"):
@@ -2100,6 +1961,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Address / Table required"}, status=400)
                     return
                 db = get_db()
+                auto_cancel_expired_orders(db)
                 auth_user = self._get_current_user(db)
                 if not auth_user:
                     db.close()

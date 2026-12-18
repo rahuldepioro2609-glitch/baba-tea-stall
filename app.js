@@ -163,7 +163,7 @@ function renderAccountView() {
   const nm = document.getElementById("acc-name");
   if (nm) nm.textContent = currentUser.name || "Foodie Guest";
   const ph = document.getElementById("acc-phone");
-  if (ph) ph.textContent = `+91 ${currentUser.phone}`;
+  if (ph) ph.textContent = currentUser.email ? `+91 ${currentUser.phone} • ${currentUser.email}` : `+91 ${currentUser.phone}`;
   const cn = document.getElementById("acc-coins");
   if (cn) cn.textContent = currentUser.coins || 0;
   const oc = document.getElementById("acc-orders-cnt");
@@ -649,7 +649,7 @@ function openAuthModal() {
     profView.classList.remove("hidden");
     document.getElementById("prof-avatar").textContent = (currentUser.name || "F")[0].toUpperCase();
     document.getElementById("prof-name").textContent = currentUser.name || "Foodie Guest";
-    document.getElementById("prof-phone").textContent = `+91 ${currentUser.phone}`;
+    document.getElementById("prof-phone").textContent = currentUser.email ? `+91 ${currentUser.phone} • ${currentUser.email}` : `+91 ${currentUser.phone}`;
     document.getElementById("prof-coins").textContent = currentUser.coins || 0;
     document.getElementById("prof-orders-cnt").textContent = currentUser.orders_count || 0;
     document.getElementById("prof-edit-name").value = currentUser.name || "";
