@@ -40,7 +40,6 @@ const LS_AREA_KEY = "foodie_baba_area_v1";
 const LS_AUTH_TOKEN = "foodie_baba_auth_token";
 const LS_THEME_KEY = "foodie_baba_theme";
 const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
-const SS_GATE_SKIPPED = "foodie_baba_gate_skipped";
 
 let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
 let currentUser = null;
@@ -132,8 +131,17 @@ function updateAuthUI() {
 }
 
 /* ================= FULL-SCREEN ZOMATO-STYLE LOGIN GATE ================= */
+function setAppUnlocked(unlocked) {
+  const shell = document.getElementById("app-shell");
+  if (shell) shell.classList.toggle("hidden", !unlocked);
+  if (unlocked) hideLoginGate();
+  else showLoginGate();
+}
+
 function showLoginGate() {
   const gate = document.getElementById("login-gate");
+  const shell = document.getElementById("app-shell");
+  if (shell) shell.classList.add("hidden");
   if (!gate) return;
   gate.classList.remove("hidden", "gate-exit");
   document.getElementById("gate-err").textContent = "";
@@ -149,15 +157,19 @@ function hideLoginGate() {
   setTimeout(() => gate.classList.add("hidden"), 320);
 }
 
-function skipLoginGate() {
-  sessionStorage.setItem(SS_GATE_SKIPPED, "1");
-  hideLoginGate();
-}
-
 function openOwnerFromGate() {
-  sessionStorage.setItem(SS_GATE_SKIPPED, "1");
+  const shell = document.getElementById("app-shell");
+  if (shell) shell.classList.remove("hidden");
   hideLoginGate();
   switchView("kitchen");
+}
+
+function backToCustomerLogin() {
+  if (currentUser) {
+    switchView("customer");
+  } else {
+    setAppUnlocked(false);
+  }
 }
 
 function gateBackToPhone() {
@@ -257,7 +269,8 @@ async function gateVerifyOtp() {
     localStorage.setItem(LS_AUTH_TOKEN, authToken);
     prefillUserFields();
     updateAuthUI();
-    hideLoginGate();
+    setAppUnlocked(true);
+    switchView("customer");
     renderCartModal();
     renderTracker();
     showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
@@ -398,6 +411,7 @@ async function verifyOtp() {
   prefillUserFields();
   updateAuthUI();
   closeAuthModal();
+  setAppUnlocked(true);
   renderCartModal();
   renderTracker();
   showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
@@ -431,11 +445,10 @@ async function logoutUser() {
   currentUser = null;
   useCoinsInCart = false;
   localStorage.removeItem(LS_AUTH_TOKEN);
-  sessionStorage.removeItem(SS_GATE_SKIPPED);
   updateAuthUI();
   closeAuthModal();
   renderCartModal();
-  showLoginGate();
+  setAppUnlocked(false);
   showToast("Logged out");
 }
 
@@ -560,8 +573,10 @@ window.addEventListener("DOMContentLoaded", async () => {
   initArea();
   initTableQrParam();
   await loadCurrentUser();
-  if (!currentUser && !sessionStorage.getItem(SS_GATE_SKIPPED)) {
-    showLoginGate();
+  if (currentUser) {
+    setAppUnlocked(true);
+  } else {
+    setAppUnlocked(false);
   }
   await loadStore();
   await loadMenu();
@@ -693,6 +708,11 @@ async function loadOrders() {
 }
 
 function switchView(view) {
+  if ((view === "customer" || view === "tracker") && !currentUser) {
+    setAppUnlocked(false);
+    showToast("🔐 Kripya pehle Mobile OTP se Login karein");
+    return;
+  }
   ["customer", "tracker", "kitchen"].forEach((v) => {
     document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
     document.getElementById(`tab-${v}`).classList.toggle("active", v === view);

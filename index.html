@@ -25,13 +25,12 @@
     </div>
   </div>
 
-  <!-- Full-Screen Zomato-Style Login Screen (Shows right after Splash until logged in) -->
-  <div id="login-gate" class="login-gate hidden">
+  <!-- Full-Screen Zomato-Style Login Screen (Mandatory before Dashboard) -->
+  <div id="login-gate" class="login-gate">
     <div class="lg-shell">
       <div class="lg-hero">
         <div class="lg-hero-top">
-          <button type="button" class="lg-top-pill" onclick="openOwnerFromGate()">👨‍🍳 Owner</button>
-          <button type="button" class="lg-top-pill" onclick="skipLoginGate()">Skip</button>
+          <button type="button" class="lg-top-pill" onclick="openOwnerFromGate()">👨‍🍳 Owner Login</button>
         </div>
         <div class="lg-brand-center">
           <div class="lg-logo-ring">
@@ -86,7 +85,7 @@
   <!-- Toast Feedback -->
   <div id="z-toast" class="z-toast hidden"></div>
 
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell hidden">
     <!-- TOP HEADER -->
     <header class="z-topbar">
       <div class="z-loc-row">
@@ -253,6 +252,7 @@
         <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" class="z-pin-input" onkeydown="if(event.key==='Enter') unlockKitchen()" />
         <div id="kitchen-pin-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:8px;"></div>
         <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Owner Dashboard</button>
+        <div style="margin-top:10px;"><button type="button" class="z-link-btn" onclick="backToCustomerLogin()">← Customer Login par wapas jayein</button></div>
         <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
       </div>
 
