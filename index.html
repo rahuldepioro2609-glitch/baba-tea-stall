@@ -25,11 +25,11 @@
     </div>
   </div>
 
-  <!-- Toast Feedback (Swiggy / Zomato style) -->
+  <!-- Toast Feedback -->
   <div id="z-toast" class="z-toast hidden"></div>
 
   <div class="app-shell">
-    <!-- ZOMATO / SWIGGY TOP HEADER -->
+    <!-- TOP HEADER -->
     <header class="z-topbar">
       <div class="z-loc-row">
         <button class="z-loc-btn" onclick="openLocationModal()">
@@ -47,6 +47,11 @@
         </div>
       </div>
 
+      <!-- Shop Closed Banner (controlled by owner) -->
+      <div id="shop-closed-banner" class="z-closed-banner hidden">
+        🔴 Baba Tea Stall is currently CLOSED for new orders. Please check back soon!
+      </div>
+
       <!-- Elevated Search Bar -->
       <div id="z-search-section">
         <div class="z-search-bar">
@@ -59,14 +64,14 @@
 
     <!-- MAIN VIEW: DELIVERY / ORDER -->
     <main id="view-customer" class="main-content">
-      <!-- Zomato / Swiggy Hero Promo Banner Carousel -->
+      <!-- Hero Promo Carousel -->
       <section class="z-hero-wrap">
         <div id="hero-carousel" class="z-hero-carousel">
           <div class="z-hero-card red" onclick="jumpToCategory('☕ चाय / फास्ट फूड')">
             <div class="z-hero-left">
               <span class="z-hero-tag">LIMITED OFFER</span>
               <div class="z-hero-title">FREE DELIVERY</div>
-              <div class="z-hero-sub">On all orders • No min cart</div>
+              <div class="z-hero-sub" id="hero-banner-sub">On all orders • Use BABA10 for 10% OFF</div>
               <span class="z-hero-cta">Order Now ▸</span>
             </div>
             <img src="./images/dish_18.jpg" alt="Kulhad Chai" class="z-hero-img" />
@@ -92,11 +97,11 @@
         </div>
       </section>
 
-      <!-- Restaurant Info Card (Swiggy / Zomato Exact Card) -->
+      <!-- Restaurant Info Card -->
       <section class="z-rest-card">
         <div class="z-rest-top">
           <div>
-            <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG</div>
+            <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG <span id="store-open-pill" class="z-open-pill">● OPEN</span></div>
             <div class="z-rest-name">Baba Tea Stall</div>
             <div class="z-rest-cuisines">North Indian • Kulhad Chai • Fast Food • Beverages</div>
           </div>
@@ -107,32 +112,17 @@
         </div>
 
         <div class="z-rest-timeline">
-          <div class="z-tl-item"><span class="z-tl-dot"></span> <strong>20–25 mins</strong> delivery</div>
+          <div class="z-tl-item"><span class="z-tl-dot"></span> <strong id="store-prep-time">20–25 mins</strong></div>
           <span class="z-tl-sep">•</span>
-          <div class="z-tl-item green"><strong>FREE</strong> Delivery</div>
+          <div class="z-tl-item green"><strong id="store-del-fee">FREE Delivery</strong></div>
           <span class="z-tl-sep">•</span>
-          <div class="z-tl-item">64 Items</div>
+          <div class="z-tl-item"><span id="store-item-count">64</span> Items</div>
         </div>
 
-        <!-- Deals For You Strip -->
-        <div class="z-offers-strip">
-          <div class="z-offer-chip">
-            <span class="z-offer-ic">🏷️</span>
-            <div>
-              <div class="z-offer-title">FREE DELIVERY</div>
-              <div class="z-offer-sub">Zero delivery fee on all orders</div>
-            </div>
-          </div>
-          <div class="z-offer-chip blue">
-            <span class="z-offer-ic">⚡</span>
-            <div>
-              <div class="z-offer-title">PAYTM UPI / CASH</div>
-              <div class="z-offer-sub">Direct QR & WhatsApp support</div>
-            </div>
-          </div>
-        </div>
+        <!-- Deals For You Strip (populated dynamically with live coupons) -->
+        <div class="z-offers-strip" id="store-offers-strip"></div>
 
-        <!-- Order Mode Segmented Switch -->
+        <!-- Order Mode Switch -->
         <div class="z-mode-bar">
           <button class="z-mode-btn active" data-mode="Delivery" onclick="setOrderMode('Delivery')">🛵 Delivery</button>
           <button class="z-mode-btn" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dining</button>
@@ -146,7 +136,7 @@
         <div id="mind-carousel" class="z-mind-carousel"></div>
       </section>
 
-      <!-- Swiggy / Zomato "Top Picks" Visual Photo Carousel -->
+      <!-- "Top Picks" Visual Photo Carousel -->
       <section class="z-toppicks-section" id="toppicks-section">
         <div class="z-section-label">TOP PICKS FOR YOU</div>
         <div id="toppicks-carousel" class="z-toppicks-carousel"></div>
@@ -154,7 +144,7 @@
 
       <!-- Sticky Filter Chips -->
       <div class="z-filter-bar" id="filter-bar">
-        <button class="z-filter-chip active" data-filter="all" onclick="setQuickFilter('all', this)">All (64)</button>
+        <button class="z-filter-chip active" data-filter="all" onclick="setQuickFilter('all', this)">All</button>
         <button class="z-filter-chip" data-filter="bestseller" onclick="setQuickFilter('bestseller', this)">★ Bestseller</button>
         <button class="z-filter-chip" data-filter="under50" onclick="setQuickFilter('under50', this)">Under ₹50</button>
         <button class="z-filter-chip" data-filter="saved" onclick="setQuickFilter('saved', this)">❤️ Saved</button>
@@ -168,7 +158,7 @@
       <!-- Store FSSAI / Footer Info -->
       <div class="z-menu-footer">
         <div class="z-fssai">100% Pure Veg Kitchen • Freshly Prepared</div>
-        <div class="z-menu-footer-sub">Baba Tea Stall • All prices inclusive • Free Delivery</div>
+        <div class="z-menu-footer-sub">Baba Tea Stall • All prices inclusive</div>
       </div>
     </main>
 
@@ -178,37 +168,128 @@
         <h2>Your Orders</h2>
         <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
       </div>
+      <div class="z-search-bar" style="margin:0 0 12px;">
+        <span class="z-search-ic">📱</span>
+        <input id="tracker-phone-filter" type="tel" placeholder="Filter by your phone number (optional)..." oninput="renderTracker()" />
+      </div>
       <div id="tracker-list" class="z-card-stack"></div>
     </main>
 
-    <!-- KITCHEN / ADMIN PANEL VIEW -->
+    <!-- CAFE OWNER / KITCHEN PARTNER DASHBOARD -->
     <main id="view-kitchen" class="main-content hidden">
       <div id="kitchen-lock-box" class="order-card" style="text-align:center;padding:28px 16px;">
         <div style="font-size:38px;margin-bottom:8px;">🔐</div>
-        <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Kitchen Partner Login</h2>
-        <p class="muted" style="margin-bottom:16px;">Orders aur stock manage karne ke liye Kitchen PIN darj karein</p>
+        <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Cafe Owner & Kitchen Login</h2>
+        <p class="muted" style="margin-bottom:16px;">Orders, Menu, Analytics & Store Settings ke liye PIN darj karein</p>
         <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" class="z-pin-input" onkeydown="if(event.key==='Enter') unlockKitchen()" />
         <div id="kitchen-pin-err" class="muted" style="color:#E23744;font-weight:700;margin-bottom:8px;"></div>
-        <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Kitchen Panel</button>
+        <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Owner Dashboard</button>
       </div>
 
       <div id="kitchen-content" class="hidden">
         <div class="z-page-head">
-          <h2>Kitchen Partner</h2>
+          <h2>Owner Dashboard</h2>
           <div style="display:flex;gap:6px;">
-            <button class="z-ghost-btn" onclick="loadOrders()">↻ Refresh</button>
+            <button id="sound-toggle-btn" class="z-ghost-btn" onclick="toggleOrderSound()">🔔 Alert ON</button>
             <button class="z-ghost-btn" onclick="lockKitchen()">🔒 Lock</button>
           </div>
         </div>
-        <div class="z-stats-grid" id="kitchen-stats"></div>
-        <div class="z-sub-head">Live Incoming Orders</div>
-        <div id="kitchen-orders" class="z-card-stack"></div>
-        <div class="z-sub-head" style="margin-top:18px;">Menu Stock Control (64 Items)</div>
-        <div class="z-search-bar" style="margin:0 0 10px;">
-          <span class="z-search-ic">🔍</span>
-          <input id="kitchen-search" type="text" placeholder="Search item to toggle In/Out of stock..." oninput="renderKitchenMenu()" />
+
+        <!-- 4 Owner Sub-Tabs -->
+        <div class="z-owner-tabs">
+          <button class="z-owner-tab active" data-otab="orders" onclick="switchOwnerTab('orders')">📋 Orders</button>
+          <button class="z-owner-tab" data-otab="menu" onclick="switchOwnerTab('menu')">🍽️ Menu</button>
+          <button class="z-owner-tab" data-otab="analytics" onclick="switchOwnerTab('analytics')">📊 Sales</button>
+          <button class="z-owner-tab" data-otab="store" onclick="switchOwnerTab('store')">⚙️ Store</button>
         </div>
-        <div id="kitchen-menu" class="z-card-stack"></div>
+
+        <!-- SUB-TAB 1: LIVE ORDERS QUEUE -->
+        <section id="otab-orders">
+          <div class="z-stats-grid" id="kitchen-stats"></div>
+          <div class="z-filter-row-sm">
+            <button class="z-filter-chip active" id="kfilt-active" onclick="setKitchenOrderFilter('active')">Active Queue</button>
+            <button class="z-filter-chip" id="kfilt-all" onclick="setKitchenOrderFilter('all')">All Orders</button>
+            <button class="z-ghost-btn" style="margin-left:auto" onclick="loadOrders()">↻ Refresh</button>
+          </div>
+          <div id="kitchen-orders" class="z-card-stack"></div>
+        </section>
+
+        <!-- SUB-TAB 2: MENU MANAGER (CRUD + STOCK) -->
+        <section id="otab-menu" class="hidden">
+          <div class="order-card" style="margin-bottom:12px;">
+            <div class="z-opt-title">➕ Add New Menu Item</div>
+            <div class="z-grid-2">
+              <input id="new-item-name" type="text" placeholder="Dish Name (e.g. मसाला चाय)" class="z-modal-input" />
+              <input id="new-item-price" type="number" placeholder="Price (₹)" class="z-modal-input" />
+            </div>
+            <select id="new-item-cat" class="z-modal-input">
+              <option value="☕ चाय / फास्ट फूड">☕ चाय / फास्ट फूड</option>
+              <option value="🍛 दाल और सब्ज़ियाँ">🍛 दाल और सब्ज़ियाँ</option>
+              <option value="🍚 रायता / चावल / पुलाव / रोटी">🍚 रायता / चावल / पुलाव / रोटी</option>
+              <option value="🥜 बिस्किट / नमकीन / चिप्स">🥜 बिस्किट / नमकीन / चिप्स</option>
+              <option value="🥤 Cold Drinks">🥤 Cold Drinks</option>
+              <option value="🍽️ अन्य आइटम">🍽️ अन्य आइटम</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;margin-bottom:8px;">
+              <input id="new-item-best" type="checkbox" /> Mark as ★ Bestseller
+            </label>
+            <button class="z-primary-btn full-btn" style="margin-top:0" onclick="addNewMenuItem()">+ Add Item to Live Menu</button>
+          </div>
+
+          <div class="z-search-bar" style="margin:0 0 10px;">
+            <span class="z-search-ic">🔍</span>
+            <input id="kitchen-search" type="text" placeholder="Search item to edit price or toggle stock..." oninput="renderKitchenMenu()" />
+          </div>
+          <div id="kitchen-menu" class="z-card-stack"></div>
+        </section>
+
+        <!-- SUB-TAB 3: SALES & BUSINESS ANALYTICS -->
+        <section id="otab-analytics" class="hidden">
+          <div id="analytics-wrap" class="z-card-stack"></div>
+          <button class="z-primary-btn full-btn" style="margin-top:12px;" onclick="downloadSalesCsv()">📥 Download Full Sales Report (CSV / Excel)</button>
+        </section>
+
+        <!-- SUB-TAB 4: STORE SETTINGS & COUPONS -->
+        <section id="otab-store" class="hidden">
+          <div class="order-card" style="margin-bottom:12px;">
+            <div class="z-opt-title">🏪 Store Open / Closed & Delivery Controls</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding:10px;background:#F9FAFB;border-radius:10px;">
+              <div>
+                <div style="font-weight:800;font-size:14px;">Accepting New Orders</div>
+                <div class="muted">Close karne par customers order nahi kar payenge</div>
+              </div>
+              <button id="store-toggle-btn" class="z-ghost-btn" onclick="toggleShopOpen()">🟢 OPEN</button>
+            </div>
+            <label class="muted" style="font-weight:700;">Preparation / Delivery Time</label>
+            <select id="set-prep-time" class="z-modal-input" style="margin-top:4px;">
+              <option value="15–20 mins">15–20 mins (Fast)</option>
+              <option value="20–25 mins">20–25 mins (Normal)</option>
+              <option value="30–40 mins">30–40 mins (Rush Hour)</option>
+            </select>
+            <label class="muted" style="font-weight:700;">Delivery Fee (₹ — 0 for FREE Delivery)</label>
+            <input id="set-del-fee" type="number" min="0" value="0" class="z-modal-input" style="margin-top:4px;" />
+            <label class="muted" style="font-weight:700;">Offer Banner Text</label>
+            <input id="set-banner" type="text" class="z-modal-input" style="margin-top:4px;" />
+            <button class="z-primary-btn full-btn" style="margin-top:4px;" onclick="saveStoreSettings()">💾 Save Store Settings</button>
+          </div>
+
+          <div class="order-card">
+            <div class="z-opt-title">🏷️ Coupon & Discount Manager</div>
+            <div class="z-grid-2">
+              <input id="cp-code" type="text" placeholder="Code (e.g. TEA15)" class="z-modal-input" />
+              <select id="cp-type" class="z-modal-input">
+                <option value="percent">% Percent OFF</option>
+                <option value="flat">₹ Flat OFF</option>
+              </select>
+            </div>
+            <div class="z-grid-2">
+              <input id="cp-val" type="number" placeholder="Value (e.g. 15)" class="z-modal-input" />
+              <input id="cp-min" type="number" placeholder="Min Order ₹ (e.g. 100)" class="z-modal-input" />
+            </div>
+            <button class="z-outline-btn full-btn" style="margin-top:0;margin-bottom:12px;" onclick="createCoupon()">+ Create Coupon</button>
+            <div id="owner-coupons-list" class="z-card-stack"></div>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -218,13 +299,13 @@
       <span>MENU</span>
     </button>
 
-    <!-- Floating Red Zomato Cart Bar -->
+    <!-- Floating Red Cart Bar -->
     <div id="cart-bar" class="z-cart-bar hidden" onclick="openCartModal()">
       <div class="z-cart-left-wrap">
         <img id="cart-bar-thumb" src="./images/baba-tea-icon-192.png" alt="" class="z-cart-thumb" />
         <div>
           <div id="cart-bar-count" class="z-cart-count">0 items added</div>
-          <div id="cart-bar-total" class="z-cart-total">₹0 • FREE Delivery</div>
+          <div id="cart-bar-total" class="z-cart-total">₹0</div>
         </div>
       </div>
       <div class="z-cart-cta">View Cart ▸</div>
@@ -243,7 +324,7 @@
         </button>
         <button id="tab-kitchen" class="z-nav-btn" onclick="switchView('kitchen')">
           <span class="z-nav-ic">👨‍🍳</span>
-          <span>Kitchen</span>
+          <span>Owner</span>
         </button>
       </nav>
       <div class="powered-footer">
@@ -283,7 +364,7 @@
     </div>
   </div>
 
-  <!-- Zomato Dish Detail Bottom Sheet -->
+  <!-- Dish Detail Bottom Sheet -->
   <div id="detail-modal" class="modal-backdrop hidden" onclick="closeDetailModal()">
     <div class="modal-sheet detail-sheet" onclick="event.stopPropagation()">
       <div class="z-detail-img-wrap">
@@ -301,6 +382,27 @@
         <p id="detail-desc" class="muted" style="margin-top:6px;line-height:1.45;"></p>
         <button id="detail-add-btn" class="z-primary-btn full-btn" style="margin-top:16px;" onclick="addFromDetail()">Add item to cart</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Edit Menu Item Modal (Owner) -->
+  <div id="edit-item-modal" class="modal-backdrop hidden" onclick="closeEditItemModal()">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <h3>Edit Menu Item</h3>
+        <button class="close-btn" onclick="closeEditItemModal()">✕</button>
+      </div>
+      <div class="z-opt-card">
+        <input id="edit-item-id" type="hidden" />
+        <label class="muted" style="font-weight:700;">Dish Name</label>
+        <input id="edit-item-name" type="text" class="z-modal-input" style="margin-top:4px;" />
+        <label class="muted" style="font-weight:700;">Price (₹)</label>
+        <input id="edit-item-price" type="number" class="z-modal-input" style="margin-top:4px;" />
+        <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-top:4px;">
+          <input id="edit-item-best" type="checkbox" /> ★ Bestseller
+        </label>
+      </div>
+      <button class="z-primary-btn full-btn" onclick="saveEditMenuItem()">Save Changes</button>
     </div>
   </div>
 
@@ -341,12 +443,29 @@
       <div class="modal-head">
         <div>
           <h3>Baba Tea Stall</h3>
-          <div class="z-eta-pill">⚡ Delivery in 20–25 mins • FREE</div>
+          <div class="z-eta-pill" id="cart-eta-pill">⚡ Delivery in 20–25 mins • FREE</div>
         </div>
         <button class="close-btn" onclick="closeCartModal()">✕</button>
       </div>
 
       <div id="cart-items-wrap" class="z-cart-list"></div>
+
+      <!-- Cooking Instructions -->
+      <div class="z-opt-card">
+        <div class="z-opt-title">📝 Cooking Instructions (Optional)</div>
+        <input id="cust-notes" type="text" placeholder="e.g. कम तीखा, प्याज मत डालना, गरम भेजना..." class="z-modal-input" style="margin-bottom:0;" />
+      </div>
+
+      <!-- Coupon Apply Box -->
+      <div class="z-opt-card">
+        <div class="z-opt-title">🏷️ Apply Coupon</div>
+        <div style="display:flex;gap:8px;">
+          <input id="coupon-input" type="text" placeholder="Enter code (e.g. BABA10)" class="z-modal-input" style="margin-bottom:0;text-transform:uppercase;" />
+          <button type="button" class="z-outline-btn" style="margin-top:0;white-space:nowrap;" onclick="applyCoupon()">Apply</button>
+        </div>
+        <div id="coupon-msg" class="muted" style="margin-top:6px;font-weight:700;"></div>
+        <div id="cart-coupon-chips" class="chip-row" style="margin-top:8px;"></div>
+      </div>
 
       <!-- "Complete your meal" upsell strip -->
       <div class="z-upsell-wrap">

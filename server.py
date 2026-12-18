@@ -1,14 +1,18 @@
+import csv
+import io
 import json
 import os
 import sqlite3
 import time
+from datetime import datetime, timezone, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "baba_tea.db")
 SEED_PATH = os.path.join(BASE_DIR, "menu.json")
 KITCHEN_PIN = os.environ.get("KITCHEN_PIN", "1234")
+IST = timezone(timedelta(hours=5, minutes=30))
 
 ALLOWED_STATIC_FILES = {
     "/",
@@ -19,18 +23,21 @@ ALLOWED_STATIC_FILES = {
     "/sw.js",
     "/menu.json",
 }
-BLOCKED_EXTENSIONS = (".py", ".db", ".sqlite", ".yaml", ".yml", ".log", ".env", ".sh", ".md")
+BLOCKED_EXTENSIONS = (".py", ".db", ".sqlite", ".wal", ".shm", ".yaml", ".yml", ".log", ".env", ".sh", ".md")
 
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
     return conn
 
 
 def init_db():
     conn = get_db()
     cur = conn.cursor()
+
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS menu_items (
@@ -38,16 +45,17 @@ def init_db():
             name TEXT NOT NULL,
             category TEXT NOT NULL,
             price INTEGER NOT NULL,
-            description TEXT NOT NULL,
-            rating REAL NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            rating REAL NOT NULL DEFAULT 4.7,
             bestseller INTEGER NOT NULL DEFAULT 0,
             veg INTEGER NOT NULL DEFAULT 1,
-            image_url TEXT NOT NULL DEFAULT '',
+            image_url TEXT NOT NULL DEFAULT './images/baba-tea-icon-192.png',
             customizable INTEGER NOT NULL DEFAULT 0,
             in_stock INTEGER NOT NULL DEFAULT 1
         )
         """
     )
+
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS orders (
@@ -58,17 +66,90 @@ def init_db():
             order_mode TEXT NOT NULL,
             table_or_address TEXT NOT NULL,
             payment_method TEXT NOT NULL,
+            payment_status TEXT NOT NULL DEFAULT 'Pending',
+            cooking_instructions TEXT NOT NULL DEFAULT '',
+            coupon_code TEXT NOT NULL DEFAULT '',
             items_json TEXT NOT NULL,
             subtotal INTEGER NOT NULL,
-            discount INTEGER NOT NULL,
+            discount INTEGER NOT NULL DEFAULT 0,
+            delivery_fee INTEGER NOT NULL DEFAULT 0,
             total INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'Placed',
-            created_at INTEGER NOT NULL
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL DEFAULT 0
         )
         """
     )
-    count = cur.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0]
-    if count == 0 and os.path.exists(SEED_PATH):
+
+    # Safe schema migrations for existing DBs
+    existing_cols = {r[1] for r in cur.execute("PRAGMA table_info(orders)").fetchall()}
+    migrations = [
+        ("payment_status", "TEXT NOT NULL DEFAULT 'Pending'"),
+        ("cooking_instructions", "TEXT NOT NULL DEFAULT ''"),
+        ("coupon_code", "TEXT NOT NULL DEFAULT ''"),
+        ("delivery_fee", "INTEGER NOT NULL DEFAULT 0"),
+        ("updated_at", "INTEGER NOT NULL DEFAULT 0"),
+    ]
+    for col, col_def in migrations:
+        if col not in existing_cols:
+            cur.execute(f"ALTER TABLE orders ADD COLUMN {col} {col_def}")
+
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(customer_phone)")
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS store_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS coupons (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            discount_type TEXT NOT NULL DEFAULT 'percent',
+            discount_value INTEGER NOT NULL,
+            min_order INTEGER NOT NULL DEFAULT 0,
+            max_discount INTEGER NOT NULL DEFAULT 100,
+            description TEXT NOT NULL DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1
+        )
+        """
+    )
+
+    # Seed store settings if empty
+    default_settings = {
+        "store_name": "Baba Tea Stall",
+        "is_open": "1",
+        "prep_time": "20–25 mins",
+        "delivery_fee": "0",
+        "banner_text": "🎉 खुशखबरी! सभी ऑर्डर पर Delivery बिल्कुल FREE है",
+        "upi_id": "paytm.s20zz3s@pty",
+        "whatsapp_number": "917440872021",
+    }
+    for k, v in default_settings.items():
+        cur.execute("INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)", (k, v))
+
+    # Seed default coupons if empty
+    if cur.execute("SELECT COUNT(*) FROM coupons").fetchone()[0] == 0:
+        cur.executemany(
+            """
+            INSERT INTO coupons (code, discount_type, discount_value, min_order, max_discount, description, active)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
+            """,
+            [
+                ("BABA10", "percent", 10, 100, 50, "10% OFF on orders above ₹100 (up to ₹50)"),
+                ("CHAI20", "flat", 20, 150, 20, "Flat ₹20 OFF on orders above ₹150"),
+            ],
+        )
+
+    # Seed 64 menu items if empty
+    if cur.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] == 0 and os.path.exists(SEED_PATH):
         with open(SEED_PATH, encoding="utf-8") as f:
             seed_items = json.load(f)
         cur.executemany(
@@ -78,8 +159,41 @@ def init_db():
             """,
             seed_items,
         )
+
     conn.commit()
     conn.close()
+
+
+def load_store_settings(conn):
+    rows = conn.execute("SELECT key, value FROM store_settings").fetchall()
+    s = {r["key"]: r["value"] for r in rows}
+    return {
+        "store_name": s.get("store_name", "Baba Tea Stall"),
+        "is_open": s.get("is_open", "1") == "1",
+        "prep_time": s.get("prep_time", "20–25 mins"),
+        "delivery_fee": int(s.get("delivery_fee", "0") or 0),
+        "banner_text": s.get("banner_text", ""),
+        "upi_id": s.get("upi_id", "paytm.s20zz3s@pty"),
+        "whatsapp_number": s.get("whatsapp_number", "917440872021"),
+    }
+
+
+def compute_coupon_discount(conn, code, subtotal):
+    code = (code or "").strip().upper()
+    if not code:
+        return "", 0, None
+    row = conn.execute("SELECT * FROM coupons WHERE UPPER(code) = ? AND active = 1", (code,)).fetchone()
+    if not row:
+        return "", 0, "Invalid or expired coupon code"
+    if subtotal < int(row["min_order"]):
+        return "", 0, f"Minimum order ₹{row['min_order']} required for {row['code']}"
+    if row["discount_type"] == "percent":
+        disc = round(subtotal * int(row["discount_value"]) / 100)
+        disc = min(disc, int(row["max_discount"]))
+    else:
+        disc = int(row["discount_value"])
+    disc = max(0, min(disc, subtotal))
+    return row["code"], disc, None
 
 
 class BabaTeaHandler(SimpleHTTPRequestHandler):
@@ -95,16 +209,31 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_csv(self, csv_text, filename):
+        body = csv_text.encode("utf-8-sig")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def _read_json(self):
         length = int(self.headers.get("Content-Length", "0"))
-        if length > 100_000:
+        if length > 200_000:
             raise ValueError("Payload too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
 
-    def _require_kitchen_pin(self):
+    def _has_valid_pin(self, query_params=None):
         pin = (self.headers.get("X-Kitchen-Pin") or "").strip()
-        if pin != KITCHEN_PIN:
+        if not pin and query_params and "pin" in query_params:
+            pin = (query_params["pin"][0] or "").strip()
+        return pin == KITCHEN_PIN
+
+    def _require_kitchen_pin(self, query_params=None):
+        if not self._has_valid_pin(query_params):
             self._send_json({"error": "Unauthorized: valid Kitchen PIN required"}, status=401)
             return False
         return True
@@ -112,8 +241,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
     def _is_safe_static_path(self, path):
         if ".." in path or "/." in path:
             return False
-        lower = path.lower()
-        if lower.endswith(BLOCKED_EXTENSIONS):
+        if path.lower().endswith(BLOCKED_EXTENSIONS):
             return False
         if path in ALLOWED_STATIC_FILES:
             return True
@@ -124,6 +252,23 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         path = parsed.path
+        qs = parse_qs(parsed.query)
+
+        if path.endswith("/api/health"):
+            conn = get_db()
+            items_cnt = conn.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0]
+            store = load_store_settings(conn)
+            conn.close()
+            self._send_json({"status": "ok", "menu_items": items_cnt, "is_open": store["is_open"]})
+            return
+
+        if path.endswith("/api/store"):
+            conn = get_db()
+            store = load_store_settings(conn)
+            coupons = [dict(r) for r in conn.execute("SELECT * FROM coupons WHERE active = 1 ORDER BY min_order ASC").fetchall()]
+            conn.close()
+            self._send_json({"store": store, "coupons": coupons})
+            return
 
         if path.endswith("/api/menu"):
             conn = get_db()
@@ -132,9 +277,52 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             self._send_json({"items": [dict(r) for r in rows]})
             return
 
-        if path.endswith("/api/orders"):
+        if path.endswith("/api/coupons"):
             conn = get_db()
-            rows = conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 50").fetchall()
+            if self._has_valid_pin(qs):
+                rows = conn.execute("SELECT * FROM coupons ORDER BY id DESC").fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM coupons WHERE active = 1 ORDER BY min_order ASC").fetchall()
+            conn.close()
+            self._send_json({"coupons": [dict(r) for r in rows]})
+            return
+
+        if path.endswith("/api/orders/export"):
+            if not self._require_kitchen_pin(qs):
+                return
+            conn = get_db()
+            rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+            conn.close()
+            buf = io.StringIO()
+            writer = csv.writer(buf)
+            writer.writerow([
+                "Order Code", "DateTime (IST)", "Customer", "Phone", "Mode",
+                "Address/Table", "Items", "Subtotal", "Discount", "Delivery Fee",
+                "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
+            ])
+            for r in rows:
+                items = json.loads(r["items_json"])
+                items_str = "; ".join(f"{i['qty']}x {i['name']}" for i in items)
+                dt_str = datetime.fromtimestamp(r["created_at"], IST).strftime("%Y-%m-%d %H:%M")
+                writer.writerow([
+                    r["order_code"], dt_str, r["customer_name"], r["customer_phone"],
+                    r["order_mode"], r["table_or_address"], items_str, r["subtotal"],
+                    r["discount"], r["delivery_fee"], r["total"], r["payment_method"],
+                    r["payment_status"], r["status"], r["cooking_instructions"]
+                ])
+            self._send_csv(buf.getvalue(), "baba_tea_stall_orders.csv")
+            return
+
+        if path.endswith("/api/orders"):
+            phone = (qs.get("phone", [""])[0] or "").strip()
+            conn = get_db()
+            if phone:
+                rows = conn.execute(
+                    "SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC LIMIT 50",
+                    (f"%{phone}%",),
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 60").fetchall()
             conn.close()
             orders = []
             for r in rows:
@@ -142,6 +330,62 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 d["items"] = json.loads(d.pop("items_json"))
                 orders.append(d)
             self._send_json({"orders": orders})
+            return
+
+        if path.endswith("/api/analytics"):
+            if not self._require_kitchen_pin(qs):
+                return
+            conn = get_db()
+            rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+            conn.close()
+
+            now_ist = datetime.now(IST)
+            start_of_day = int(now_ist.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
+
+            total_orders = 0
+            total_rev = 0
+            today_orders = 0
+            today_rev = 0
+            active_queue = 0
+            payment_split = {"UPI": 0, "Cash": 0, "Card": 0}
+            mode_split = {"Delivery": 0, "Dine-In": 0, "Takeaway": 0}
+            dish_sales = {}
+
+            for r in rows:
+                if r["status"] == "Cancelled":
+                    continue
+                total_orders += 1
+                total_rev += int(r["total"])
+                if r["created_at"] >= start_of_day:
+                    today_orders += 1
+                    today_rev += int(r["total"])
+                if r["status"] in ("Placed", "Preparing"):
+                    active_queue += 1
+                pm = r["payment_method"]
+                payment_split[pm] = payment_split.get(pm, 0) + int(r["total"])
+                om = r["order_mode"]
+                mode_split[om] = mode_split.get(om, 0) + 1
+
+                for it in json.loads(r["items_json"]):
+                    nm = it["name"]
+                    if nm not in dish_sales:
+                        dish_sales[nm] = {"name": nm, "qty": 0, "revenue": 0}
+                    dish_sales[nm]["qty"] += int(it["qty"])
+                    dish_sales[nm]["revenue"] += int(it["qty"]) * int(it["price"])
+
+            top_dishes = sorted(dish_sales.values(), key=lambda x: (-x["qty"], -x["revenue"]))[:6]
+            aov = round(total_rev / total_orders) if total_orders else 0
+            self._send_json({
+                "today_orders": today_orders,
+                "today_revenue": today_rev,
+                "total_orders": total_orders,
+                "total_revenue": total_rev,
+                "active_queue": active_queue,
+                "avg_order_value": aov,
+                "payment_split": payment_split,
+                "mode_split": mode_split,
+                "top_dishes": top_dishes,
+            })
             return
 
         if not self._is_safe_static_path(path):
@@ -168,21 +412,215 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": str(e)}, status=400)
             return
 
+        if path.endswith("/api/store"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                conn = get_db()
+                allowed = ("is_open", "prep_time", "delivery_fee", "banner_text", "upi_id", "whatsapp_number")
+                for k in allowed:
+                    if k in data:
+                        val = "1" if (k == "is_open" and data[k]) else ("0" if k == "is_open" else str(data[k]).strip())
+                        if k == "delivery_fee":
+                            val = str(max(0, int(val or 0)))
+                        conn.execute("INSERT OR REPLACE INTO store_settings (key, value) VALUES (?, ?)", (k, val))
+                conn.commit()
+                store = load_store_settings(conn)
+                conn.close()
+                self._send_json({"ok": True, "store": store})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/coupons/validate"):
+            try:
+                data = self._read_json()
+                subtotal = max(0, int(data.get("subtotal", 0)))
+                conn = get_db()
+                code, disc, err = compute_coupon_discount(conn, data.get("code"), subtotal)
+                conn.close()
+                if err:
+                    self._send_json({"valid": False, "error": err}, status=400)
+                    return
+                self._send_json({"valid": True, "code": code, "discount": disc})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/coupons"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                action = data.get("action", "create")
+                conn = get_db()
+                if action == "toggle":
+                    cid = int(data["id"])
+                    active = 1 if data.get("active") else 0
+                    conn.execute("UPDATE coupons SET active = ? WHERE id = ?", (active, cid))
+                elif action == "delete":
+                    cid = int(data["id"])
+                    conn.execute("DELETE FROM coupons WHERE id = ?", (cid,))
+                else:
+                    code = str(data.get("code") or "").strip().upper()
+                    if not code or len(code) < 3:
+                        conn.close()
+                        self._send_json({"error": "Coupon code must be at least 3 chars"}, status=400)
+                        return
+                    dtype = data.get("discount_type") if data.get("discount_type") in ("percent", "flat") else "flat"
+                    dval = max(1, int(data.get("discount_value", 10)))
+                    min_ord = max(0, int(data.get("min_order", 0)))
+                    max_disc = max(dval, int(data.get("max_discount", dval)))
+                    desc = str(data.get("description") or f"{dval}{'%' if dtype=='percent' else '₹'} OFF (min ₹{min_ord})").strip()
+                    conn.execute(
+                        """
+                        INSERT INTO coupons (code, discount_type, discount_value, min_order, max_discount, description, active)
+                        VALUES (?, ?, ?, ?, ?, ?, 1)
+                        """,
+                        (code, dtype, dval, min_ord, max_disc, desc),
+                    )
+                conn.commit()
+                rows = [dict(r) for r in conn.execute("SELECT * FROM coupons ORDER BY id DESC").fetchall()]
+                conn.close()
+                self._send_json({"ok": True, "coupons": rows})
+            except sqlite3.IntegrityError:
+                self._send_json({"error": "Coupon code already exists"}, status=400)
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/menu"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                name = str(data.get("name") or "").strip()
+                category = str(data.get("category") or "🍽️ अन्य आइटम").strip()
+                price = int(data.get("price", 0))
+                if not name or price < 1:
+                    self._send_json({"error": "Valid item name and price required"}, status=400)
+                    return
+                image_url = str(data.get("image_url") or "./images/baba-tea-icon-192.png").strip()
+                bestseller = 1 if data.get("bestseller") else 0
+                customizable = 1 if data.get("customizable") else 0
+                desc = str(data.get("description") or f"Freshly prepared {name} at Baba Tea Stall.").strip()
+                conn = get_db()
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    INSERT INTO menu_items (name, category, price, description, rating, bestseller, veg, image_url, customizable, in_stock)
+                    VALUES (?, ?, ?, ?, 4.8, ?, 1, ?, ?, 1)
+                    """,
+                    (name, category, price, desc, bestseller, image_url, customizable),
+                )
+                new_id = cur.lastrowid
+                conn.commit()
+                row = dict(conn.execute("SELECT * FROM menu_items WHERE id = ?", (new_id,)).fetchone())
+                conn.close()
+                self._send_json({"ok": True, "item": row}, status=201)
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/menu/update"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                item_id = int(data["id"])
+                name = str(data.get("name") or "").strip()
+                price = int(data.get("price", 0))
+                category = str(data.get("category") or "").strip()
+                bestseller = 1 if data.get("bestseller") else 0
+                in_stock = 1 if data.get("in_stock", True) else 0
+                if not name or price < 1:
+                    self._send_json({"error": "Valid name and price required"}, status=400)
+                    return
+                conn = get_db()
+                cur = conn.execute(
+                    """
+                    UPDATE menu_items
+                    SET name = ?, price = ?, category = COALESCE(NULLIF(?, ''), category), bestseller = ?, in_stock = ?
+                    WHERE id = ?
+                    """,
+                    (name, price, category, bestseller, in_stock, item_id),
+                )
+                conn.commit()
+                updated = cur.rowcount
+                conn.close()
+                if not updated:
+                    self._send_json({"error": "Menu item not found"}, status=404)
+                    return
+                self._send_json({"ok": True})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/menu/delete"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                item_id = int(data["id"])
+                conn = get_db()
+                cur = conn.execute("DELETE FROM menu_items WHERE id = ?", (item_id,))
+                conn.commit()
+                deleted = cur.rowcount
+                conn.close()
+                if not deleted:
+                    self._send_json({"error": "Menu item not found"}, status=404)
+                    return
+                self._send_json({"ok": True})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/menu/toggle"):
+            if not self._require_kitchen_pin():
+                return
+            try:
+                data = self._read_json()
+                item_id = int(data["id"])
+                in_stock = 1 if data.get("in_stock") else 0
+                conn = get_db()
+                cur = conn.execute("UPDATE menu_items SET in_stock = ? WHERE id = ?", (in_stock, item_id))
+                conn.commit()
+                updated = cur.rowcount
+                conn.close()
+                if not updated:
+                    self._send_json({"error": "Menu item not found"}, status=404)
+                    return
+                self._send_json({"ok": True})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
         if path.endswith("/api/orders"):
             try:
                 data = self._read_json()
+                conn = get_db()
+                store = load_store_settings(conn)
+                if not store["is_open"]:
+                    conn.close()
+                    self._send_json({"error": "Baba Tea Stall is currently closed for new orders."}, status=403)
+                    return
+
                 raw_items = data.get("items", [])
                 if not isinstance(raw_items, list) or not raw_items:
+                    conn.close()
                     self._send_json({"error": "Cart is empty"}, status=400)
                     return
 
                 customer_name = str(data.get("customer_name") or "").strip()
                 customer_phone = str(data.get("customer_phone") or "").strip()
                 table_or_address = str(data.get("table_or_address") or "").strip()
+                cooking_instructions = str(data.get("cooking_instructions") or "").strip()[:200]
                 order_mode = str(data.get("order_mode") or "Delivery").strip()
                 payment_method = str(data.get("payment_method") or "UPI").strip()
 
                 if not customer_name or not customer_phone or not table_or_address:
+                    conn.close()
                     self._send_json({"error": "Name, phone, and address/table are required"}, status=400)
                     return
                 if order_mode not in ("Delivery", "Dine-In", "Takeaway"):
@@ -190,10 +628,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 if payment_method not in ("UPI", "Cash", "Card"):
                     payment_method = "UPI"
 
-                conn = get_db()
                 cur = conn.cursor()
-
-                # Server-side price, existence, stock, and quantity verification
                 verified_items = []
                 subtotal = 0
                 for entry in raw_items:
@@ -226,7 +661,14 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                         "note": note,
                     })
 
-                total = subtotal
+                coupon_code, discount, coupon_err = compute_coupon_discount(conn, data.get("coupon_code"), subtotal)
+                if data.get("coupon_code") and coupon_err:
+                    conn.close()
+                    self._send_json({"error": coupon_err}, status=400)
+                    return
+
+                delivery_fee = store["delivery_fee"] if order_mode == "Delivery" else 0
+                total = max(0, subtotal - discount + delivery_fee)
                 now = int(time.time())
                 order_code = f"BTS-{now % 10000:04d}"
 
@@ -234,10 +676,11 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                     """
                     INSERT INTO orders (
                         order_code, customer_name, customer_phone, order_mode,
-                        table_or_address, payment_method, items_json,
-                        subtotal, discount, total, status, created_at
+                        table_or_address, payment_method, payment_status, cooking_instructions,
+                        coupon_code, items_json, subtotal, discount, delivery_fee, total,
+                        status, created_at, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'Placed', ?)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, 'Placed', ?, ?)
                     """,
                     (
                         order_code,
@@ -246,9 +689,14 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                         order_mode,
                         table_or_address[:200],
                         payment_method,
+                        cooking_instructions,
+                        coupon_code,
                         json.dumps(verified_items, ensure_ascii=False),
                         subtotal,
+                        discount,
+                        delivery_fee,
                         total,
+                        now,
                         now,
                     ),
                 )
@@ -274,7 +722,10 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Invalid status"}, status=400)
                     return
                 conn = get_db()
-                cur = conn.execute("UPDATE orders SET status = ? WHERE id = ?", (status, order_id))
+                cur = conn.execute(
+                    "UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
+                    (status, int(time.time()), order_id),
+                )
                 conn.commit()
                 updated = cur.rowcount
                 conn.close()
@@ -286,20 +737,26 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": str(e)}, status=400)
             return
 
-        if path.endswith("/api/menu/toggle"):
+        if path.endswith("/api/orders/payment"):
             if not self._require_kitchen_pin():
                 return
             try:
                 data = self._read_json()
-                item_id = int(data["id"])
-                in_stock = 1 if data.get("in_stock") else 0
+                order_id = int(data["id"])
+                pstatus = data.get("payment_status")
+                if pstatus not in ("Pending", "Paid"):
+                    self._send_json({"error": "Invalid payment_status"}, status=400)
+                    return
                 conn = get_db()
-                cur = conn.execute("UPDATE menu_items SET in_stock = ? WHERE id = ?", (in_stock, item_id))
+                cur = conn.execute(
+                    "UPDATE orders SET payment_status = ?, updated_at = ? WHERE id = ?",
+                    (pstatus, int(time.time()), order_id),
+                )
                 conn.commit()
                 updated = cur.rowcount
                 conn.close()
                 if not updated:
-                    self._send_json({"error": "Menu item not found"}, status=404)
+                    self._send_json({"error": "Order not found"}, status=404)
                     return
                 self._send_json({"ok": True})
             except Exception as e:

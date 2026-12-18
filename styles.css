@@ -482,3 +482,32 @@ body {
 .kitchen-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .kitchen-thumb { width: 46px; height: 46px; border-radius: 10px; object-fit: cover; border: 1px solid #EAEAEA; }
 .muted { color: var(--z-sub); font-size: 12.5px; }
+
+/* Owner Dashboard Enhancements */
+.z-closed-banner {
+  margin-top: 8px; background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B;
+  font-size: 12px; font-weight: 800; padding: 8px 10px; border-radius: 10px; text-align: center;
+}
+.z-open-pill {
+  margin-left: 6px; font-size: 9.5px; font-weight: 900; padding: 1px 6px;
+  border-radius: 999px; background: #DCFCE7; color: #15803D;
+}
+.z-open-pill.closed { background: #FEE2E2; color: #B91C1C; }
+.z-owner-tabs {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  background: #E5E7EB; padding: 4px; border-radius: 12px; margin-bottom: 12px;
+}
+.z-owner-tab {
+  border: none; background: transparent; padding: 8px 4px; border-radius: 9px;
+  font-size: 12px; font-weight: 800; color: #4B5563; cursor: pointer;
+}
+.z-owner-tab.active { background: #fff; color: var(--z-red); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.z-filter-row-sm { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+.z-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pay-badge {
+  font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+  background: #FEF3C7; color: #92400E; margin-left: 4px;
+}
+.pay-badge.Paid { background: #DCFCE7; color: #166534; }
+.z-bar-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #F3F4F6; }
+.z-bar-row:last-child { border-bottom: none; }

@@ -1,15 +1,31 @@
 let menuItems = [];
 let cart = [];
 let orders = [];
+let publicCoupons = [];
+let ownerCoupons = [];
+let storeSettings = {
+  store_name: "Baba Tea Stall",
+  is_open: true,
+  prep_time: "20–25 mins",
+  delivery_fee: 0,
+  banner_text: "🎉 खुशखबरी! सभी ऑर्डर पर Delivery बिल्कुल FREE है",
+  upi_id: "paytm.s20zz3s@pty",
+  whatsapp_number: "917440872021",
+};
+
 let activeCategory = "All";
 let quickFilter = "all";
 let orderMode = "Delivery";
 let paymentMethod = "UPI";
+let appliedCoupon = { code: "", discount: 0 };
 let customTarget = null;
 let detailTarget = null;
 let customState = { sugar: "Normal Sugar", addon: "Standard" };
 let apiMode = false;
 let toastTimer = null;
+let kitchenOrderFilter = "active";
+let soundEnabled = true;
+let lastKnownOrderCount = -1;
 
 const LS_ORDERS_KEY = "baba_tea_orders_v1";
 const LS_STOCK_KEY = "baba_tea_stock_v1";
@@ -26,7 +42,31 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 2000);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+}
+
+function playNewOrderBeep() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.15);
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch (_) {}
+}
+
+function toggleOrderSound() {
+  soundEnabled = !soundEnabled;
+  const btn = document.getElementById("sound-toggle-btn");
+  if (btn) btn.textContent = soundEnabled ? "🔔 Alert ON" : "🔕 Muted";
 }
 
 function updateKitchenLockUI() {
@@ -37,6 +77,11 @@ function updateKitchenLockUI() {
     lockBox.classList.toggle("hidden", !locked);
     content.classList.toggle("hidden", locked);
   }
+  if (!locked) {
+    loadAnalytics();
+    loadOwnerCoupons();
+    syncStoreForm();
+  }
 }
 
 async function unlockKitchen() {
@@ -44,20 +89,14 @@ async function unlockKitchen() {
   const err = document.getElementById("kitchen-pin-err");
   const pin = (inp.value || "").trim();
   err.textContent = "";
-  if (!pin) {
-    err.textContent = "Please enter PIN";
-    return;
-  }
+  if (!pin) { err.textContent = "Please enter PIN"; return; }
   if (apiMode) {
     const res = await fetch("./api/kitchen/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin }),
     });
-    if (!res.ok) {
-      err.textContent = "Galat PIN — dobara try karein";
-      return;
-    }
+    if (!res.ok) { err.textContent = "Galat PIN — dobara try karein"; return; }
   } else if (pin !== "1234") {
     err.textContent = "Galat PIN (default: 1234)";
     return;
@@ -66,7 +105,7 @@ async function unlockKitchen() {
   sessionStorage.setItem(SS_KITCHEN_PIN, pin);
   inp.value = "";
   updateKitchenLockUI();
-  showToast("🔓 Kitchen Partner Unlocked");
+  showToast("🔓 Owner Dashboard Unlocked");
 }
 
 function lockKitchen() {
@@ -75,12 +114,21 @@ function lockKitchen() {
   updateKitchenLockUI();
 }
 
+function switchOwnerTab(tab) {
+  ["orders", "menu", "analytics", "store"].forEach((t) => {
+    document.getElementById(`otab-${t}`).classList.toggle("hidden", t !== tab);
+    document.querySelector(`.z-owner-tab[data-otab="${t}"]`).classList.toggle("active", t === tab);
+  });
+  if (tab === "analytics") loadAnalytics();
+  if (tab === "store") { syncStoreForm(); loadOwnerCoupons(); }
+}
+
 /* Location Picker */
 function initArea() {
   const saved = localStorage.getItem(LS_AREA_KEY);
   if (saved) {
     document.getElementById("selected-area").textContent = saved.split(",")[0];
-    document.getElementById("selected-sub").textContent = saved + " • Free Delivery";
+    document.getElementById("selected-sub").textContent = saved + (storeSettings.delivery_fee === 0 ? " • Free Delivery" : "");
     const locInp = document.getElementById("cust-loc");
     if (locInp && !locInp.value) locInp.value = saved;
   }
@@ -95,8 +143,7 @@ function pickArea(area) {
 }
 function saveCustomArea() {
   const val = (document.getElementById("custom-area-input").value || "").trim();
-  if (!val) return;
-  pickArea(val);
+  if (val) pickArea(val);
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
@@ -106,11 +153,73 @@ window.addEventListener("DOMContentLoaded", async () => {
   }, 1400);
 
   initArea();
-  updateKitchenLockUI();
+  await loadStore();
   await loadMenu();
   await loadOrders();
+  updateKitchenLockUI();
   setInterval(loadOrders, 5000);
 });
+
+async function loadStore() {
+  try {
+    const res = await fetch("./api/store");
+    if (res.ok) {
+      const data = await res.json();
+      if (data.store) storeSettings = data.store;
+      if (Array.isArray(data.coupons)) publicCoupons = data.coupons;
+      applyStoreUI();
+      return;
+    }
+  } catch (_) {}
+  publicCoupons = [
+    { code: "BABA10", discount_type: "percent", discount_value: 10, min_order: 100, max_discount: 50, description: "10% OFF on orders above ₹100" },
+    { code: "CHAI20", discount_type: "flat", discount_value: 20, min_order: 150, max_discount: 20, description: "Flat ₹20 OFF above ₹150" },
+  ];
+  applyStoreUI();
+}
+
+function applyStoreUI() {
+  const closedBanner = document.getElementById("shop-closed-banner");
+  const openPill = document.getElementById("store-open-pill");
+  const prepEl = document.getElementById("store-prep-time");
+  const delEl = document.getElementById("store-del-fee");
+  const cartEta = document.getElementById("cart-eta-pill");
+
+  if (closedBanner) closedBanner.classList.toggle("hidden", storeSettings.is_open);
+  if (openPill) {
+    openPill.textContent = storeSettings.is_open ? "● OPEN" : "● CLOSED";
+    openPill.classList.toggle("closed", !storeSettings.is_open);
+  }
+  if (prepEl) prepEl.textContent = storeSettings.prep_time;
+  const delLabel = storeSettings.delivery_fee === 0 ? "FREE Delivery" : `₹${storeSettings.delivery_fee} Delivery`;
+  if (delEl) delEl.textContent = delLabel;
+  if (cartEta) cartEta.textContent = `⚡ Delivery in ${storeSettings.prep_time} • ${delLabel}`;
+
+  const offersWrap = document.getElementById("store-offers-strip");
+  if (offersWrap) {
+    const baseChip = `
+      <div class="z-offer-chip">
+        <span class="z-offer-ic">🏷️</span>
+        <div>
+          <div class="z-offer-title">${storeSettings.delivery_fee === 0 ? "FREE DELIVERY" : `DELIVERY ₹${storeSettings.delivery_fee}`}</div>
+          <div class="z-offer-sub">${storeSettings.banner_text || "Fresh from Baba Tea Stall"}</div>
+        </div>
+      </div>`;
+    const couponChips = publicCoupons
+      .map(
+        (c) => `
+        <div class="z-offer-chip blue">
+          <span class="z-offer-ic">🎟️</span>
+          <div>
+            <div class="z-offer-title">USE ${c.code}</div>
+            <div class="z-offer-sub">${c.description}</div>
+          </div>
+        </div>`
+      )
+      .join("");
+    offersWrap.innerHTML = baseChip + couponChips;
+  }
+}
 
 async function loadMenu() {
   try {
@@ -120,6 +229,8 @@ async function loadMenu() {
       if (Array.isArray(data.items) && data.items.length) {
         apiMode = true;
         menuItems = data.items;
+        const cntEl = document.getElementById("store-item-count");
+        if (cntEl) cntEl.textContent = menuItems.length;
         renderMindCarousel();
         renderTopPicks();
         renderMenu();
@@ -149,7 +260,13 @@ async function loadOrders() {
       const res = await fetch("./api/orders");
       if (res.ok) {
         const data = await res.json();
-        orders = data.orders || [];
+        const incoming = data.orders || [];
+        if (lastKnownOrderCount >= 0 && incoming.length > lastKnownOrderCount && kitchenPin) {
+          playNewOrderBeep();
+          showToast("🔔 New Order Received!");
+        }
+        lastKnownOrderCount = incoming.length;
+        orders = incoming;
         renderTracker();
         renderKitchenOrders();
         return;
@@ -208,8 +325,7 @@ function renderMindCarousel() {
         <div class="z-mind-item ${c === activeCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">
           <div class="z-mind-ring"><img src="${img}" alt="${c}" loading="lazy" /></div>
           <div class="z-mind-lbl">${shortLabels[c] || c}</div>
-        </div>
-      `;
+        </div>`;
     })
     .join("");
 }
@@ -217,10 +333,7 @@ function renderMindCarousel() {
 function renderTopPicks() {
   const picks = menuItems.filter((m) => m.bestseller && m.in_stock).slice(0, 8);
   const wrap = document.getElementById("toppicks-carousel");
-  if (!picks.length) {
-    document.getElementById("toppicks-section").classList.add("hidden");
-    return;
-  }
+  if (!picks.length) { document.getElementById("toppicks-section").classList.add("hidden"); return; }
   wrap.innerHTML = picks
     .map(
       (p) => `
@@ -236,47 +349,32 @@ function renderTopPicks() {
             </div>
           </div>
         </div>
-      </div>
-    `
+      </div>`
     )
     .join("");
 }
 
-function selectCategory(cat) {
-  activeCategory = cat;
-  renderMindCarousel();
-  renderMenu();
-}
-
+function selectCategory(cat) { activeCategory = cat; renderMindCarousel(); renderMenu(); }
 function setQuickFilter(filter, btn) {
   quickFilter = filter;
-  document.querySelectorAll(".z-filter-chip").forEach((b) => b.classList.remove("active"));
+  document.querySelectorAll("#filter-bar .z-filter-chip").forEach((b) => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   renderMenu();
 }
 
 function toggleSave(id, ev) {
   if (ev) ev.stopPropagation();
-  if (savedIds.has(id)) {
-    savedIds.delete(id);
-    showToast("Removed from Saved");
-  } else {
-    savedIds.add(id);
-    showToast("❤️ Saved to Favourites");
-  }
+  if (savedIds.has(id)) { savedIds.delete(id); showToast("Removed from Saved"); }
+  else { savedIds.add(id); showToast("❤️ Saved to Favourites"); }
   localStorage.setItem(LS_SAVED_KEY, JSON.stringify([...savedIds]));
   renderMenu();
 }
 
 function shareDish(name, price, ev) {
   if (ev) ev.stopPropagation();
-  const text = `${name} — ₹${price} at Baba Tea Stall (Free Delivery)!`;
-  if (navigator.share) {
-    navigator.share({ title: "Baba Tea Stall", text }).catch(() => {});
-  } else {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    showToast("🔗 Dish copied to share!");
-  }
+  const text = `${name} — ₹${price} at Baba Tea Stall!`;
+  if (navigator.share) navigator.share({ title: "Baba Tea Stall", text }).catch(() => {});
+  else { navigator.clipboard?.writeText(text).catch(() => {}); showToast("🔗 Dish copied!"); }
 }
 
 function renderMenu() {
@@ -310,7 +408,6 @@ function renderMenu() {
 
   list.innerHTML = Object.entries(groups)
     .map(([cat, items], gIdx) => {
-      const safeId = `cat-sec-${gIdx}`;
       const rowsHtml = items
         .map((item) => {
           const qty = getItemQty(item.id);
@@ -340,8 +437,8 @@ function renderMenu() {
                 <div class="z-dish-rating">★ ${item.rating}</div>
                 <div class="z-dish-price">₹${item.price}</div>
                 <div class="z-dish-actions-mini">
-                  <button class="z-mini-ic ${isSaved ? "saved" : ""}" onclick="toggleSave(${item.id}, event)" title="Save">${isSaved ? "❤️" : "🤍"}</button>
-                  <button class="z-mini-ic" onclick="shareDish('${item.name.replace(/'/g, "\\'")}', ${item.price}, event)" title="Share">↗</button>
+                  <button class="z-mini-ic ${isSaved ? "saved" : ""}" onclick="toggleSave(${item.id}, event)">${isSaved ? "❤️" : "🤍"}</button>
+                  <button class="z-mini-ic" onclick="shareDish('${item.name.replace(/'/g, "\\'")}', ${item.price}, event)">↗</button>
                 </div>
               </div>
               <div class="z-dish-right">
@@ -351,20 +448,18 @@ function renderMenu() {
                 </div>
                 ${item.customizable && item.in_stock ? `<div class="z-custom-lbl">customisable</div>` : ""}
               </div>
-            </div>
-          `;
+            </div>`;
         })
         .join("");
 
       return `
-        <section class="z-cat-block" id="${safeId}" data-cat="${cat.replace(/"/g, "&quot;")}">
+        <section class="z-cat-block" id="cat-sec-${gIdx}" data-cat="${cat.replace(/"/g, "&quot;")}">
           <button class="z-cat-header" onclick="this.parentElement.classList.toggle('collapsed')">
             <span>${cat} (${items.length})</span>
             <span class="z-cat-chevron">▾</span>
           </button>
           <div class="z-cat-body">${rowsHtml}</div>
-        </section>
-      `;
+        </section>`;
     })
     .join("");
 }
@@ -379,34 +474,21 @@ function openDishDetail(id) {
   document.getElementById("detail-price").textContent = `₹${item.price}`;
   document.getElementById("detail-rating").textContent = `★ ${item.rating}`;
   document.getElementById("detail-bestseller").classList.toggle("hidden", !item.bestseller);
-  document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Baba Tea Stall with FREE delivery.`;
+  document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Baba Tea Stall.`;
   const btn = document.getElementById("detail-add-btn");
   btn.textContent = item.in_stock ? `Add item — ₹${item.price}` : "Currently Out of Stock";
   btn.disabled = !item.in_stock;
   document.getElementById("detail-modal").classList.remove("hidden");
 }
 function closeDetailModal() { document.getElementById("detail-modal").classList.add("hidden"); detailTarget = null; }
-function addFromDetail() {
-  if (!detailTarget || !detailTarget.in_stock) return;
-  const id = detailTarget.id;
-  closeDetailModal();
-  handleAdd(id);
-}
+function addFromDetail() { if (!detailTarget || !detailTarget.in_stock) return; const id = detailTarget.id; closeDetailModal(); handleAdd(id); }
 
 /* Menu Jump Drawer */
 function openMenuDrawer() {
   const counts = {};
   menuItems.forEach((m) => (counts[m.category] = (counts[m.category] || 0) + 1));
-  const list = document.getElementById("drawer-cat-list");
-  list.innerHTML = Object.entries(counts)
-    .map(
-      ([cat, cnt]) => `
-      <button class="z-drawer-item" onclick="jumpToCategory('${cat.replace(/'/g, "\\'")}')">
-        <span>${cat}</span>
-        <span class="z-drawer-cnt">${cnt}</span>
-      </button>
-    `
-    )
+  document.getElementById("drawer-cat-list").innerHTML = Object.entries(counts)
+    .map(([cat, cnt]) => `<button class="z-drawer-item" onclick="jumpToCategory('${cat.replace(/'/g, "\\'")}')"><span>${cat}</span><span class="z-drawer-cnt">${cnt}</span></button>`)
     .join("");
   document.getElementById("menu-drawer").classList.remove("hidden");
 }
@@ -416,21 +498,19 @@ function jumpToCategory(cat) {
   closeMenuDrawer();
   activeCategory = "All";
   quickFilter = "all";
-  document.querySelectorAll(".z-filter-chip").forEach((b, i) => b.classList.toggle("active", i === 0));
+  document.querySelectorAll("#filter-bar .z-filter-chip").forEach((b, i) => b.classList.toggle("active", i === 0));
   renderMindCarousel();
   renderMenu();
   setTimeout(() => {
     const el = [...document.querySelectorAll(".z-cat-block")].find((s) => s.dataset.cat === cat);
-    if (el) {
-      el.classList.remove("collapsed");
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    if (el) { el.classList.remove("collapsed"); el.scrollIntoView({ behavior: "smooth", block: "start" }); }
   }, 60);
 }
 
 function getItemQty(id) { return cart.filter((c) => c.id === id).reduce((s, c) => s + c.qty, 0); }
 
 function handleAdd(id) {
+  if (!storeSettings.is_open) { showToast("🔴 Shop is currently closed"); return; }
   const item = menuItems.find((i) => i.id === id);
   if (!item || !item.in_stock) return;
   if (item.customizable) {
@@ -452,12 +532,7 @@ function selectChip(btn, group, val) {
   if (group === "sugar") customState.sugar = val;
   if (group === "addon") customState.addon = val;
 }
-function confirmCustomAdd() {
-  if (!customTarget) return;
-  const note = `${customState.sugar}, ${customState.addon}`;
-  addToCart(customTarget, note);
-  closeCustomModal();
-}
+function confirmCustomAdd() { if (!customTarget) return; addToCart(customTarget, `${customState.sugar}, ${customState.addon}`); closeCustomModal(); }
 function closeCustomModal() { document.getElementById("custom-modal").classList.add("hidden"); customTarget = null; }
 
 function addToCart(item, note) {
@@ -484,24 +559,25 @@ function changeCartKeyQty(key, delta) {
   if (idx === -1) return;
   cart[idx].qty += delta;
   if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  if (!cart.length) appliedCoupon = { code: "", discount: 0 };
   renderMenu();
   updateCartBar();
   renderCartModal();
 }
 
+function getCartSubtotal() { return cart.reduce((s, c) => s + c.price * c.qty, 0); }
+function getCartDeliveryFee() { return orderMode === "Delivery" ? Number(storeSettings.delivery_fee || 0) : 0; }
+function getCartTotal() { return Math.max(0, getCartSubtotal() - (appliedCoupon.discount || 0) + getCartDeliveryFee()); }
+
 function updateCartBar() {
   const bar = document.getElementById("cart-bar");
   const isCustomer = !document.getElementById("view-customer").classList.contains("hidden");
   const totalQty = cart.reduce((s, c) => s + c.qty, 0);
-  const subtotal = cart.reduce((s, c) => s + c.price * c.qty, 0);
-  if (!isCustomer || totalQty === 0) {
-    bar.classList.add("hidden");
-    return;
-  }
+  if (!isCustomer || totalQty === 0) { bar.classList.add("hidden"); return; }
   const last = cart[cart.length - 1];
   if (last && last.image_url) document.getElementById("cart-bar-thumb").src = last.image_url;
   document.getElementById("cart-bar-count").textContent = `${totalQty} item${totalQty > 1 ? "s" : ""} added`;
-  document.getElementById("cart-bar-total").textContent = `₹${subtotal} • FREE Delivery`;
+  document.getElementById("cart-bar-total").textContent = `₹${getCartTotal()} • ${getCartDeliveryFee() === 0 ? "FREE Delivery" : `+₹${getCartDeliveryFee()} Del`}`;
   bar.classList.remove("hidden");
 }
 
@@ -515,12 +591,10 @@ function selectPay(btn, method) {
   document.getElementById("upi-box").classList.toggle("hidden", method !== "UPI");
 }
 
-function getCartTotal() { return cart.reduce((s, c) => s + c.price * c.qty, 0); }
-
 function payViaUpi() {
   const total = getCartTotal();
   if (!total) return;
-  const upiLink = "upi:" + "//pay?pa=paytm.s20zz3s@pty&pn=Pradeep%20Jatav&am=" + total + "&cu=INR";
+  const upiLink = "upi:" + `//pay?pa=${encodeURIComponent(storeSettings.upi_id)}&pn=Pradeep%20Jatav&am=${total}&cu=INR`;
   window.location.href = upiLink;
 }
 
@@ -529,6 +603,51 @@ function quickUpsellAdd(id) {
   if (!item) return;
   addToCart(item, "");
   renderCartModal();
+}
+
+async function applyCoupon(presetCode) {
+  const inp = document.getElementById("coupon-input");
+  const msg = document.getElementById("coupon-msg");
+  const code = (presetCode || inp.value || "").trim().toUpperCase();
+  if (presetCode) inp.value = code;
+  if (!code) { appliedCoupon = { code: "", discount: 0 }; msg.textContent = ""; renderCartModal(); return; }
+  const subtotal = getCartSubtotal();
+
+  if (apiMode) {
+    const res = await fetch("./api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, subtotal }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.valid) {
+      appliedCoupon = { code: "", discount: 0 };
+      msg.style.color = "#DC2626";
+      msg.textContent = data.error || "Invalid coupon";
+    } else {
+      appliedCoupon = { code: data.code, discount: data.discount };
+      msg.style.color = "#16A34A";
+      msg.textContent = `🎉 ${data.code} applied — You save ₹${data.discount}!`;
+    }
+  } else {
+    const found = publicCoupons.find((c) => c.code === code);
+    if (!found) {
+      appliedCoupon = { code: "", discount: 0 };
+      msg.style.color = "#DC2626";
+      msg.textContent = "Invalid coupon code";
+    } else if (subtotal < found.min_order) {
+      appliedCoupon = { code: "", discount: 0 };
+      msg.style.color = "#DC2626";
+      msg.textContent = `Minimum order ₹${found.min_order} required`;
+    } else {
+      const disc = found.discount_type === "percent" ? Math.min(Math.round(subtotal * found.discount_value / 100), found.max_discount) : found.discount_value;
+      appliedCoupon = { code: found.code, discount: disc };
+      msg.style.color = "#16A34A";
+      msg.textContent = `🎉 ${found.code} applied — You save ₹${disc}!`;
+    }
+  }
+  renderCartModal();
+  updateCartBar();
 }
 
 function renderCartModal() {
@@ -555,9 +674,12 @@ function renderCartModal() {
           <span>${c.qty}</span>
           <button onclick="changeCartKeyQty('${c.key.replace(/'/g, "\\'")}', 1)">+</button>
         </div>
-      </div>
-    `
+      </div>`
     )
+    .join("");
+
+  document.getElementById("cart-coupon-chips").innerHTML = publicCoupons
+    .map((c) => `<button type="button" class="chip ${appliedCoupon.code === c.code ? "active" : ""}" onclick="applyCoupon('${c.code}')">${c.code} (${c.discount_type === "percent" ? c.discount_value + "%" : "₹" + c.discount_value} OFF)</button>`)
     .join("");
 
   const upsells = menuItems
@@ -573,38 +695,45 @@ function renderCartModal() {
           <span style="font-size:12px;font-weight:800">₹${u.price}</span>
           <button class="z-upsell-add" onclick="quickUpsellAdd(${u.id})">ADD +</button>
         </div>
-      </div>
-    `
+      </div>`
     )
     .join("");
 
+  const subtotal = getCartSubtotal();
+  const delFee = getCartDeliveryFee();
+  const disc = appliedCoupon.discount || 0;
   const total = getCartTotal();
   document.getElementById("bill-box").innerHTML = `
     <div class="z-opt-title">Bill Summary</div>
-    <div class="bill-line"><span>Item Total</span><span>₹${total}</span></div>
-    <div class="bill-line"><span>Delivery Partner Fee</span><span><s style="color:#9CA3AF">₹30</s> <strong style="color:#24963F">FREE</strong></span></div>
-    <div class="bill-line"><span>Platform Fee</span><span style="color:#24963F;font-weight:700">₹0</span></div>
-    <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>
-  `;
+    <div class="bill-line"><span>Item Total</span><span>₹${subtotal}</span></div>
+    ${disc > 0 ? `<div class="bill-line" style="color:#16A34A;font-weight:700"><span>Coupon (${appliedCoupon.code})</span><span>−₹${disc}</span></div>` : ""}
+    <div class="bill-line"><span>Delivery Fee</span><span>${delFee === 0 ? `<s style="color:#9CA3AF">₹30</s> <strong style="color:#24963F">FREE</strong>` : `₹${delFee}`}</span></div>
+    <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>`;
 }
 
 async function placeOrder(sendWhatsapp) {
+  if (!storeSettings.is_open) { alert("Shop is currently closed for new orders."); return; }
   if (!cart.length) return;
   const name = (document.getElementById("cust-name").value || "").trim();
   const phone = (document.getElementById("cust-phone").value || "").trim();
   const loc = (document.getElementById("cust-loc").value || "").trim();
-  if (!name || !phone || !loc) {
-    alert("कृपया अपना नाम, मोबाइल नंबर और लोकेशन/टेबल नंबर भरें।");
-    return;
-  }
+  const notes = (document.getElementById("cust-notes").value || "").trim();
+  if (!name || !phone || !loc) { alert("कृपया अपना नाम, मोबाइल नंबर और लोकेशन/टेबल नंबर भरें।"); return; }
+
   const itemsSnapshot = [...cart];
+  const subtotal = getCartSubtotal();
+  const disc = appliedCoupon.discount || 0;
+  const delFee = getCartDeliveryFee();
   const total = getCartTotal();
+
   const payload = {
     customer_name: name,
     customer_phone: phone,
     order_mode: orderMode,
     table_or_address: loc,
     payment_method: paymentMethod,
+    cooking_instructions: notes,
+    coupon_code: appliedCoupon.code || "",
     items: itemsSnapshot,
   };
 
@@ -615,7 +744,12 @@ async function placeOrder(sendWhatsapp) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    ok = res.ok;
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || "Order failed");
+      return;
+    }
+    ok = true;
   } else {
     const now = Math.floor(Date.now() / 1000);
     const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
@@ -623,24 +757,30 @@ async function placeOrder(sendWhatsapp) {
       id: Date.now(),
       order_code: `BTS-${String(now % 10000).padStart(4, "0")}`,
       ...payload,
-      subtotal: total,
-      discount: 0,
+      payment_status: "Pending",
+      subtotal,
+      discount: disc,
+      delivery_fee: delFee,
       total,
       status: "Placed",
       created_at: now,
     });
-    localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(localOrders.slice(0, 50)));
+    localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(localOrders.slice(0, 60)));
     ok = true;
   }
 
   if (ok) {
     if (sendWhatsapp) {
       const lines = itemsSnapshot.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""} x ${i.qty} = ₹${i.price * i.qty}`);
-      const msg = `*Baba Tea Stall - New Order*%0A%0A${encodeURIComponent(lines.join("\n"))}%0A%0A*Total: ₹${total}*%0A🎉 *Delivery FREE*%0Aमोड: ${encodeURIComponent(orderMode)}%0Aनाम: ${encodeURIComponent(name)}%0Aमोबाइल: ${encodeURIComponent(phone)}%0Aलोकेशन: ${encodeURIComponent(loc)}`;
-      const waBase = "https:" + "//wa.me/917440872021?text=";
+      const msg = `*Baba Tea Stall - New Order*%0A%0A${encodeURIComponent(lines.join("\n"))}%0A%0A${disc ? `Coupon (${appliedCoupon.code}): -₹${disc}%0A` : ""}*Total: ₹${total}*%0Aमोड: ${encodeURIComponent(orderMode)}%0Aनाम: ${encodeURIComponent(name)}%0Aमोबाइल: ${encodeURIComponent(phone)}%0Aलोकेशन: ${encodeURIComponent(loc)}${notes ? `%0Aनोट: ${encodeURIComponent(notes)}` : ""}`;
+      const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
       window.open(waBase + msg, "_blank");
     }
     cart = [];
+    appliedCoupon = { code: "", discount: 0 };
+    document.getElementById("cust-notes").value = "";
+    document.getElementById("coupon-input").value = "";
+    document.getElementById("coupon-msg").textContent = "";
     closeCartModal();
     renderMenu();
     updateCartBar();
@@ -655,108 +795,209 @@ function reorderItems(orderId) {
   if (!o || !o.items) return;
   o.items.forEach((it) => {
     const m = menuItems.find((x) => x.id === it.id && x.in_stock);
-    if (m) {
-      for (let k = 0; k < (it.qty || 1); k++) addToCart(m, it.note || "");
-    }
+    if (m) { for (let k = 0; k < (it.qty || 1); k++) addToCart(m, it.note || ""); }
   });
   switchView("customer");
   openCartModal();
 }
 
+function printKot(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o) return;
+  const w = window.open("", "_blank", "width=340,height=520");
+  if (!w) return;
+  const itemsHtml = o.items.map((i) => `<tr><td>${i.qty}× ${i.name}${i.note ? `<br><small>${i.note}</small>` : ""}</td><td align="right">₹${i.price * i.qty}</td></tr>`).join("");
+  w.document.write(`
+    <html><head><title>KOT ${o.order_code}</title>
+    <style>body{font-family:monospace;padding:12px;width:280px}h3{margin:0;text-align:center}hr{border:none;border-top:1px dashed #000}table{width:100%;font-size:13px}</style></head>
+    <body>
+      <h3>BABA TEA STALL</h3>
+      <div style="text-align:center;font-size:11px">KITCHEN ORDER TICKET / RECEIPT</div><hr>
+      <div><strong>${o.order_code}</strong> • ${o.order_mode}</div>
+      <div>${o.customer_name} (${o.customer_phone})</div>
+      <div>${o.table_or_address}</div>
+      ${o.cooking_instructions ? `<div><strong>Note:</strong> ${o.cooking_instructions}</div>` : ""}<hr>
+      <table>${itemsHtml}</table><hr>
+      <div>Subtotal: ₹${o.subtotal}</div>
+      ${o.discount ? `<div>Discount (${o.coupon_code}): -₹${o.discount}</div>` : ""}
+      <div><strong>TOTAL: ₹${o.total}</strong> (${o.payment_method} - ${o.payment_status || "Pending"})</div><hr>
+      <div style="text-align:center;font-size:11px">Powered by Depioro Tech</div>
+      <script>window.print();</script>
+    </body></html>`);
+  w.document.close();
+}
+
 function renderTracker() {
   const wrap = document.getElementById("tracker-list");
-  if (!orders.length) {
-    wrap.innerHTML = `<div class="order-card muted">अभी तक कोई ऑर्डर नहीं हुआ है। Delivery टैब से आइटम चुनें!</div>`;
+  const phoneFilter = (document.getElementById("tracker-phone-filter")?.value || "").trim();
+  const list = phoneFilter ? orders.filter((o) => (o.customer_phone || "").includes(phoneFilter)) : orders;
+  if (!list.length) {
+    wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Delivery टैब से आइटम चुनें!</div>`;
     return;
   }
   const steps = ["Placed", "Preparing", "Ready", "Delivered"];
-  wrap.innerHTML = orders
+  wrap.innerHTML = list
     .map((o) => {
       const idx = steps.indexOf(o.status);
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
+      const pstat = o.payment_status || "Pending";
       return `
         <div class="order-card">
           <div class="order-top">
             <span class="order-code">${o.order_code} • ${o.order_mode}</span>
             <span class="status-pill ${o.status}">${o.status}</span>
           </div>
-          <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method})</div>
+          <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
+          ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
           </div>
           <div class="order-foot-actions">
             <button class="z-ghost-btn" style="flex:1" onclick="reorderItems(${o.id})">↻ Reorder</button>
-            <a href="tel:+917440872021" class="z-ghost-btn" style="flex:1;text-align:center;text-decoration:none;color:#1C1C1C">📞 Call Stall</a>
+            <button class="z-ghost-btn" style="flex:1" onclick="printKot(${o.id})">🧾 Receipt</button>
+            <a href="tel:+${storeSettings.whatsapp_number}" class="z-ghost-btn" style="flex:1;text-align:center;text-decoration:none;color:#1C1C1C">📞 Call</a>
           </div>
-        </div>
-      `;
+        </div>`;
     })
     .join("");
 }
 
+function setKitchenOrderFilter(f) {
+  kitchenOrderFilter = f;
+  document.getElementById("kfilt-active").classList.toggle("active", f === "active");
+  document.getElementById("kfilt-all").classList.toggle("active", f === "all");
+  renderKitchenOrders();
+}
+
 function renderKitchenOrders() {
   const stats = document.getElementById("kitchen-stats");
-  const totalOrders = orders.length;
+  const validOrders = orders.filter((o) => o.status !== "Cancelled");
   const activeOrders = orders.filter((o) => o.status === "Placed" || o.status === "Preparing").length;
-  const revenue = orders.filter((o) => o.status !== "Cancelled").reduce((s, o) => s + o.total, 0);
+  const revenue = validOrders.reduce((s, o) => s + o.total, 0);
   stats.innerHTML = `
-    <div class="stat-card"><div class="stat-val">${totalOrders}</div><div class="stat-lbl">Total Orders</div></div>
-    <div class="stat-card"><div class="stat-val">${activeOrders}</div><div class="stat-lbl">Active Queue</div></div>
-    <div class="stat-card"><div class="stat-val">₹${revenue}</div><div class="stat-lbl">Revenue</div></div>
-  `;
+    <div class="stat-card"><div class="stat-val">${validOrders.length}</div><div class="stat-lbl">Orders</div></div>
+    <div class="stat-card"><div class="stat-val">${activeOrders}</div><div class="stat-lbl">Active</div></div>
+    <div class="stat-card"><div class="stat-val">₹${revenue}</div><div class="stat-lbl">Revenue</div></div>`;
 
+  const list = kitchenOrderFilter === "active" ? orders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled") : orders;
   const wrap = document.getElementById("kitchen-orders");
-  if (!orders.length) {
-    wrap.innerHTML = `<div class="order-card muted">नए ऑर्डर का इंतज़ार है...</div>`;
+  if (!list.length) {
+    wrap.innerHTML = `<div class="order-card muted">कोई ${kitchenOrderFilter === "active" ? "active " : ""}ऑर्डर नहीं है।</div>`;
     return;
   }
-  wrap.innerHTML = orders
+  wrap.innerHTML = list
     .map((o) => {
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ""}`).join("<br>");
+      const pstat = o.payment_status || "Pending";
       return `
         <div class="order-card">
           <div class="order-top">
             <span class="order-code">${o.order_code} — ${o.customer_name}</span>
             <span class="status-pill ${o.status}">${o.status}</span>
           </div>
-          <div class="muted">${o.order_mode} • ${o.table_or_address} • ₹${o.total}</div>
+          <div class="muted">${o.order_mode} • ${o.customer_phone} • ${o.table_or_address} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
+          ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
             <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">👨‍🍳 Preparing</button>
             <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">✅ Ready</button>
             <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">🛵 Delivered</button>
+            <button class="z-ghost-btn" onclick="togglePaymentStatus(${o.id}, '${pstat === "Paid" ? "Pending" : "Paid"}')">${pstat === "Paid" ? "💰 Paid ✓" : "💵 Mark Paid"}</button>
+            <button class="z-ghost-btn" onclick="printKot(${o.id})">🖨️ KOT</button>
+            <button class="z-ghost-btn" style="color:#DC2626" onclick="setOrderStatus(${o.id}, 'Cancelled')">✕ Cancel</button>
           </div>
-        </div>
-      `;
+        </div>`;
     })
     .join("");
 }
 
+/* Owner Menu CRUD */
 function renderKitchenMenu() {
   const q = (document.getElementById("kitchen-search")?.value || "").trim().toLowerCase();
   const filtered = menuItems.filter((m) => !q || m.name.toLowerCase().includes(q) || m.category.toLowerCase().includes(q));
-  const wrap = document.getElementById("kitchen-menu");
-  wrap.innerHTML = filtered
+  document.getElementById("kitchen-menu").innerHTML = filtered
     .map(
       (m) => `
-      <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="display:flex;align-items:center;gap:10px">
+      <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
           <img src="${m.image_url}" alt="${m.name}" class="kitchen-thumb" loading="lazy" />
-          <div>
-            <div style="font-weight:800;font-size:13.5px">${m.name}</div>
-            <div class="muted">₹${m.price} • ${m.category}</div>
+          <div style="min-width:0">
+            <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name}</div>
+            <div class="muted">₹${m.price} ${m.bestseller ? "• ★" : ""}</div>
           </div>
         </div>
-        <button class="z-ghost-btn" onclick="toggleStock(${m.id}, ${m.in_stock ? 0 : 1})">
-          ${m.in_stock ? "✅ In Stock" : "❌ Out"}
-        </button>
-      </div>
-    `
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          <button class="z-ghost-btn" onclick="openEditItemModal(${m.id})">✏️</button>
+          <button class="z-ghost-btn" onclick="toggleStock(${m.id}, ${m.in_stock ? 0 : 1})">${m.in_stock ? "✅" : "❌"}</button>
+          <button class="z-ghost-btn" style="color:#DC2626" onclick="deleteMenuItem(${m.id})">🗑️</button>
+        </div>
+      </div>`
     )
     .join("");
 }
 
+async function addNewMenuItem() {
+  const name = (document.getElementById("new-item-name").value || "").trim();
+  const price = parseInt(document.getElementById("new-item-price").value, 10);
+  const category = document.getElementById("new-item-cat").value;
+  const bestseller = document.getElementById("new-item-best").checked;
+  if (!name || !price || price < 1) { alert("Valid item name & price required"); return; }
+  if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const res = await fetch("./api/menu", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    body: JSON.stringify({ name, price, category, bestseller }),
+  });
+  if (res.status === 401) { lockKitchen(); return; }
+  if (res.ok) {
+    document.getElementById("new-item-name").value = "";
+    document.getElementById("new-item-price").value = "";
+    document.getElementById("new-item-best").checked = false;
+    await loadMenu();
+    showToast("✅ Dish added to live menu!");
+  }
+}
+
+function openEditItemModal(id) {
+  const m = menuItems.find((x) => x.id === id);
+  if (!m) return;
+  document.getElementById("edit-item-id").value = m.id;
+  document.getElementById("edit-item-name").value = m.name;
+  document.getElementById("edit-item-price").value = m.price;
+  document.getElementById("edit-item-best").checked = Boolean(m.bestseller);
+  document.getElementById("edit-item-modal").classList.remove("hidden");
+}
+function closeEditItemModal() { document.getElementById("edit-item-modal").classList.add("hidden"); }
+
+async function saveEditMenuItem() {
+  const id = parseInt(document.getElementById("edit-item-id").value, 10);
+  const name = (document.getElementById("edit-item-name").value || "").trim();
+  const price = parseInt(document.getElementById("edit-item-price").value, 10);
+  const bestseller = document.getElementById("edit-item-best").checked;
+  if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const res = await fetch("./api/menu/update", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    body: JSON.stringify({ id, name, price, bestseller }),
+  });
+  if (res.status === 401) { lockKitchen(); return; }
+  if (res.ok) { closeEditItemModal(); await loadMenu(); showToast("✅ Item updated!"); }
+}
+
+async function deleteMenuItem(id) {
+  if (!confirm("Delete this dish from menu?")) return;
+  if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const res = await fetch("./api/menu/delete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    body: JSON.stringify({ id }),
+  });
+  if (res.status === 401) { lockKitchen(); return; }
+  if (res.ok) { await loadMenu(); showToast("🗑️ Item deleted"); }
+}
+
+/* Owner Order Actions */
 async function setOrderStatus(id, status) {
   if (apiMode) {
     const res = await fetch("./api/orders/status", {
@@ -775,6 +1016,24 @@ async function setOrderStatus(id, status) {
   showToast(`Order marked ${status}`);
 }
 
+async function togglePaymentStatus(id, paymentStatus) {
+  if (apiMode) {
+    const res = await fetch("./api/orders/payment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      body: JSON.stringify({ id, payment_status: paymentStatus }),
+    });
+    if (res.status === 401) { lockKitchen(); return; }
+  } else {
+    const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
+    const target = localOrders.find((o) => o.id === id);
+    if (target) target.payment_status = paymentStatus;
+    localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(localOrders));
+  }
+  await loadOrders();
+  showToast(`Payment: ${paymentStatus}`);
+}
+
 async function toggleStock(id, inStock) {
   if (apiMode) {
     const res = await fetch("./api/menu/toggle", {
@@ -789,4 +1048,154 @@ async function toggleStock(id, inStock) {
     localStorage.setItem(LS_STOCK_KEY, JSON.stringify(stockMap));
   }
   await loadMenu();
+}
+
+/* Owner Analytics & CSV Export */
+async function loadAnalytics() {
+  const wrap = document.getElementById("analytics-wrap");
+  if (!wrap) return;
+  let a = null;
+  if (apiMode && kitchenPin) {
+    const res = await fetch("./api/analytics", { headers: { "X-Kitchen-Pin": kitchenPin } });
+    if (res.ok) a = await res.json();
+  }
+  if (!a) {
+    const valid = orders.filter((o) => o.status !== "Cancelled");
+    const rev = valid.reduce((s, o) => s + o.total, 0);
+    a = {
+      today_orders: valid.length,
+      today_revenue: rev,
+      total_orders: valid.length,
+      total_revenue: rev,
+      avg_order_value: valid.length ? Math.round(rev / valid.length) : 0,
+      payment_split: { UPI: valid.filter((o) => o.payment_method === "UPI").reduce((s, o) => s + o.total, 0), Cash: valid.filter((o) => o.payment_method === "Cash").reduce((s, o) => s + o.total, 0) },
+      top_dishes: [],
+    };
+  }
+  const topHtml = (a.top_dishes || []).length
+    ? a.top_dishes.map((d) => `<div class="z-bar-row"><span>${d.name}</span><strong>${d.qty} sold • ₹${d.revenue}</strong></div>`).join("")
+    : `<div class="muted">No dish sales recorded yet.</div>`;
+
+  wrap.innerHTML = `
+    <div class="z-stats-grid">
+      <div class="stat-card"><div class="stat-val">₹${a.today_revenue}</div><div class="stat-lbl">Today Sales</div></div>
+      <div class="stat-card"><div class="stat-val">${a.today_orders}</div><div class="stat-lbl">Today Orders</div></div>
+      <div class="stat-card"><div class="stat-val">₹${a.avg_order_value}</div><div class="stat-lbl">Avg Order</div></div>
+    </div>
+    <div class="order-card">
+      <div class="z-opt-title">💳 Payment Breakdown</div>
+      <div class="z-bar-row"><span>UPI / Paytm</span><strong>₹${a.payment_split?.UPI || 0}</strong></div>
+      <div class="z-bar-row"><span>Cash on Delivery</span><strong>₹${a.payment_split?.Cash || 0}</strong></div>
+      <div class="z-bar-row"><span>All-Time Revenue (${a.total_orders} orders)</span><strong>₹${a.total_revenue}</strong></div>
+    </div>
+    <div class="order-card">
+      <div class="z-opt-title">🏆 Top Selling Dishes</div>
+      ${topHtml}
+    </div>`;
+}
+
+function downloadSalesCsv() {
+  if (!apiMode) { showToast("CSV export requires live Render backend"); return; }
+  window.open(`./api/orders/export?pin=${encodeURIComponent(kitchenPin)}`, "_blank");
+}
+
+/* Owner Store Settings & Coupons */
+function syncStoreForm() {
+  const btn = document.getElementById("store-toggle-btn");
+  if (btn) btn.textContent = storeSettings.is_open ? "🟢 OPEN" : "🔴 CLOSED";
+  const prep = document.getElementById("set-prep-time");
+  if (prep) prep.value = storeSettings.prep_time;
+  const del = document.getElementById("set-del-fee");
+  if (del) del.value = storeSettings.delivery_fee;
+  const ban = document.getElementById("set-banner");
+  if (ban) ban.value = storeSettings.banner_text;
+}
+
+async function toggleShopOpen() {
+  storeSettings.is_open = !storeSettings.is_open;
+  syncStoreForm();
+  await saveStoreSettings();
+}
+
+async function saveStoreSettings() {
+  const payload = {
+    is_open: storeSettings.is_open,
+    prep_time: document.getElementById("set-prep-time").value,
+    delivery_fee: parseInt(document.getElementById("set-del-fee").value || "0", 10),
+    banner_text: document.getElementById("set-banner").value.trim(),
+  };
+  if (apiMode) {
+    const res = await fetch("./api/store", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) { lockKitchen(); return; }
+    if (res.ok) { const d = await res.json(); storeSettings = d.store; }
+  } else {
+    storeSettings = { ...storeSettings, ...payload };
+  }
+  applyStoreUI();
+  showToast("💾 Store settings updated!");
+}
+
+async function loadOwnerCoupons() {
+  if (apiMode && kitchenPin) {
+    const res = await fetch("./api/coupons", { headers: { "X-Kitchen-Pin": kitchenPin } });
+    if (res.ok) { const d = await res.json(); ownerCoupons = d.coupons || []; }
+  } else {
+    ownerCoupons = publicCoupons;
+  }
+  const wrap = document.getElementById("owner-coupons-list");
+  if (!wrap) return;
+  wrap.innerHTML = ownerCoupons
+    .map(
+      (c) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F3F4F6">
+        <div>
+          <div style="font-weight:800;font-size:13.5px">${c.code}</div>
+          <div class="muted">${c.description}</div>
+        </div>
+        <div style="display:flex;gap:5px">
+          <button class="z-ghost-btn" onclick="manageCoupon('toggle', ${c.id}, ${c.active ? 0 : 1})">${c.active ? "✅ On" : "⏸️ Off"}</button>
+          <button class="z-ghost-btn" style="color:#DC2626" onclick="manageCoupon('delete', ${c.id})">🗑️</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+async function createCoupon() {
+  const code = (document.getElementById("cp-code").value || "").trim().toUpperCase();
+  const discount_type = document.getElementById("cp-type").value;
+  const discount_value = parseInt(document.getElementById("cp-val").value || "0", 10);
+  const min_order = parseInt(document.getElementById("cp-min").value || "0", 10);
+  if (!code || discount_value < 1) { alert("Valid code & discount required"); return; }
+  if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const res = await fetch("./api/coupons", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    body: JSON.stringify({ action: "create", code, discount_type, discount_value, min_order, max_discount: 100 }),
+  });
+  if (res.ok) {
+    document.getElementById("cp-code").value = "";
+    document.getElementById("cp-val").value = "";
+    document.getElementById("cp-min").value = "";
+    await loadStore();
+    await loadOwnerCoupons();
+    showToast(`🎟️ Coupon ${code} created!`);
+  } else {
+    const err = await res.json().catch(() => ({}));
+    alert(err.error || "Could not create coupon");
+  }
+}
+
+async function manageCoupon(action, id, active) {
+  if (!apiMode) { showToast("Requires live Render backend"); return; }
+  const res = await fetch("./api/coupons", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    body: JSON.stringify({ action, id, active: Boolean(active) }),
+  });
+  if (res.ok) { await loadStore(); await loadOwnerCoupons(); showToast("Coupons updated"); }
 }
