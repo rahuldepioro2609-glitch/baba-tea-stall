@@ -339,13 +339,11 @@ function showLoginGate() {
   if (shell) shell.classList.add("hidden");
   if (!gate) return;
   gate.classList.remove("hidden", "gate-exit");
-  document.getElementById("gate-err").textContent = "";
-  document.getElementById("gate-otp-err").textContent = "";
-  const ne = document.getElementById("gate-name-err");
-  if (ne) ne.textContent = "";
-  document.getElementById("gate-step-phone").classList.remove("hidden");
-  document.getElementById("gate-step-otp").classList.add("hidden");
-  document.getElementById("gate-step-name")?.classList.add("hidden");
+  ["gate-login-err", "gate-signup-err", "gate-otp-err", "gate-forgot-err", "gate-reset-err"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = "";
+  });
+  switchGateTab("login");
 }
 
 function hideLoginGate() {
