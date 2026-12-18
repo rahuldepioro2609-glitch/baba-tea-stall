@@ -64,6 +64,15 @@ function adminHeaders(withJson = true) {
   return h;
 }
 
+function esc(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function showToast(msg) {
   const el = document.getElementById("z-toast");
   if (!el) return;
@@ -1746,11 +1755,11 @@ function renderTracker() {
             <span class="order-code">${o.order_code} • ${o.order_mode}</span>
             <span class="status-pill ${o.status}">${o.status}</span>
           </div>
-          <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
+          <div class="muted">${esc(o.customer_name)} • ${esc(o.table_or_address)} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
           ${o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
-          ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${o.payment_utr}</div>` : ""}
-          ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
+          ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${esc(o.payment_utr)}</div>` : ""}
+          ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${esc(o.cooking_instructions)}</div>` : ""}
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
           </div>
@@ -1798,18 +1807,18 @@ function renderKitchenOrders() {
   }
   wrap.innerHTML = list
     .map((o) => {
-      const itemsText = o.items.map((i) => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ""}`).join("<br>");
+      const itemsText = o.items.map((i) => `${i.qty}× ${esc(i.name)}${i.note ? ` (${esc(i.note)})` : ""}`).join("<br>");
       const pstat = o.payment_status || "Pending";
       const displayStatus = o.status === "Delivered" ? "Served" : o.status;
       return `
         <div class="order-card">
           <div class="order-top">
-            <span class="order-code">${o.order_code} — ${o.customer_name}</span>
+            <span class="order-code">${esc(o.order_code)} — ${esc(o.customer_name)}</span>
             <span class="status-pill ${o.status}">${displayStatus}</span>
           </div>
-          <div class="muted">${o.order_mode} • ${o.customer_phone} • ${o.table_or_address} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
-          ${o.payment_utr ? `<div style="font-size:12px;color:#047857;font-weight:800;margin-top:4px">🏦 UPI UTR/Ref: ${o.payment_utr}</div>` : ""}
-          ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
+          <div class="muted">${esc(o.order_mode)} • ${esc(o.customer_phone)} • ${esc(o.table_or_address)} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
+          ${o.payment_utr ? `<div style="font-size:12px;color:#047857;font-weight:800;margin-top:4px">🏦 UPI UTR/Ref: ${esc(o.payment_utr)}</div>` : ""}
+          ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${esc(o.cooking_instructions)}</div>` : ""}
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
             ${o.status === "Placed" ? `<button class="z-ghost-btn kbtn-approve" onclick="setOrderStatus(${o.id}, 'Approved')">✅ Approve</button>` : ""}

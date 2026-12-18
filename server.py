@@ -1290,7 +1290,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     )
 
                 now = int(time.time())
-                order_code = f"FB-{now % 10000:04d}"
+                order_code = f"FB-{now % 10000:04d}-{secrets.randbelow(90) + 10}"
 
                 order_id = db.insert_returning_id(
                     """

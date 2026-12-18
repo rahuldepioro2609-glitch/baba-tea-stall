@@ -79,7 +79,7 @@
     <div class="row">
       <input id="base-url" type="text" placeholder="Your Live Render URL" />
       <select id="qr-mode" onchange="renderStandees()">
-        <option value="counter">Counter / Delivery Standee (1 Card)</option>
+        <option value="counter">Counter / Takeaway Standee (1 Card)</option>
         <option value="tables4">Tables 1 to 4 (Auto Dine-In)</option>
         <option value="tables8">Tables 1 to 8 (Auto Dine-In)</option>
         <option value="tables12">Tables 1 to 12 (Auto Dine-In)</option>
@@ -222,7 +222,7 @@
             <div class="badges">
               <span>⚡ Instant Kitchen Order</span>
               <span>🪙 Earn Foodie Coins</span>
-              <span>💳 UPI / Cash</span>
+              <span>💳 UPI (paytm.s3g26re@pty) / Cash</span>
             </div>
           </div>
           <div class="standee-foot">Order Online • ✨ Powered by <strong>Depioro AI</strong></div>
@@ -234,7 +234,7 @@
       const mode = document.getElementById("qr-mode").value;
       const grid = document.getElementById("standee-grid");
       if (mode === "counter") {
-        grid.innerHTML = standeeCard("🛵 FREE HOME DELIVERY & TAKEAWAY", base + "/", "मोबाइल से स्कैन करें और सीधा ऑर्डर करें");
+        grid.innerHTML = standeeCard("☕ COUNTER PICKUP & TAKEAWAY", base + "/", "Stanwada, Shivpuri • मोबाइल से स्कैन करें और सीधा ऑर्डर करें");
         return;
       }
       const count = parseInt(mode.replace("tables", ""), 10) || 4;
