@@ -1739,10 +1739,10 @@ function renderTracker() {
     wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Menu टैब से आइटम चुनें!</div>`;
     return;
   }
-  const steps = ["Placed", "Approved", "Preparing", "Ready", "Served"];
+  const steps = ["Placed", "Approved", "Preparing", "Ready", "Delivered"];
   wrap.innerHTML = list
     .map((o) => {
-      const normStatus = o.status === "Delivered" ? "Served" : o.status;
+      const normStatus = o.status === "Served" ? "Delivered" : o.status;
       const idx = steps.indexOf(normStatus);
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
       const pstat = o.payment_status || "Pending";
@@ -1809,7 +1809,7 @@ function renderKitchenOrders() {
     .map((o) => {
       const itemsText = o.items.map((i) => `${i.qty}× ${esc(i.name)}${i.note ? ` (${esc(i.note)})` : ""}`).join("<br>");
       const pstat = o.payment_status || "Pending";
-      const displayStatus = o.status === "Delivered" ? "Served" : o.status;
+      const displayStatus = o.status === "Served" ? "Delivered" : o.status;
       return `
         <div class="order-card">
           <div class="order-top">
@@ -1824,7 +1824,7 @@ function renderKitchenOrders() {
             ${o.status === "Placed" ? `<button class="z-ghost-btn kbtn-approve" onclick="setOrderStatus(${o.id}, 'Approved')">✅ Approve</button>` : ""}
             ${["Placed", "Approved"].includes(o.status) ? `<button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">👨‍🍳 Preparing</button>` : ""}
             ${["Placed", "Approved", "Preparing"].includes(o.status) ? `<button class="z-ghost-btn kbtn-ready" onclick="setOrderStatus(${o.id}, 'Ready')">🔔 Ready</button>` : ""}
-            ${!["Served", "Delivered", "Cancelled"].includes(o.status) ? `<button class="z-ghost-btn kbtn-served" onclick="setOrderStatus(${o.id}, 'Served')">🍽️ Served</button>` : ""}
+            ${!["Served", "Delivered", "Cancelled"].includes(o.status) ? `<button class="z-ghost-btn kbtn-served" onclick="setOrderStatus(${o.id}, 'Delivered')">📦 Delivered</button>` : ""}
             <button class="z-ghost-btn" onclick="togglePaymentStatus(${o.id}, '${pstat === "Paid" ? "Pending" : "Paid"}')">${pstat === "Paid" ? "💰 Paid ✓" : "💵 Mark Paid"}</button>
             <button class="z-ghost-btn" style="color:#16A34A" onclick="notifyCustomerWhatsapp(${o.id})">📲 Notify</button>
             <button class="z-ghost-btn" onclick="printKot(${o.id})">🖨️ KOT</button>
@@ -2098,8 +2098,8 @@ function notifyCustomerWhatsapp(orderId) {
     Approved: "aapka order APPROVE ho gaya hai! Ab kitchen mein tayar hoga. ✅",
     Preparing: "aapka order kitchen mein fresh tayar ho raha hai! 👨‍🍳🔥",
     Ready: "aapka order READY hai! Counter / Table par le lein. 🔔",
-    Served: "aapka order serve ho chuka hai. Thank you for visiting Foodie Baba! ⭐",
-    Delivered: "aapka order serve ho chuka hai. Thank you for visiting Foodie Baba! ⭐",
+    Delivered: "aapka order deliver ho chuka hai. Thank you for ordering from Foodie Baba! ⭐",
+    Served: "aapka order deliver ho chuka hai. Thank you for ordering from Foodie Baba! ⭐",
     Cancelled: "aapka order cancel ho gaya hai. Help ke liye call karein: +91 7440872021.",
   };
   const note = statusMsgs[o.status] || `aapka order status: ${o.status}`;
