@@ -224,7 +224,7 @@ body {
 .z-offer-sub { font-size: 10.5px; color: var(--z-sub); }
 
 .z-mode-bar {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
   background: var(--z-paper-200); padding: 4px; border-radius: 12px; margin-top: 11px;
 }
 .z-mode-btn {

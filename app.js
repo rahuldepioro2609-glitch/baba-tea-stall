@@ -505,6 +505,7 @@ async function gateVerifyOtp() {
 async function gateSaveName() {
   const nameInp = document.getElementById("gate-name-input");
   const name = (nameInp?.value || "").trim();
+  const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
   const err = document.getElementById("gate-name-err");
   if (err) err.textContent = "";
   if (!name) {
@@ -516,7 +517,7 @@ async function gateSaveName() {
     const res = await fetch("./api/auth/profile", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({ name, referral_code }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -531,7 +532,11 @@ async function gateSaveName() {
     switchView(isAdminUser() ? "kitchen" : "customer");
     renderCartModal();
     renderTracker();
-    showToast(`🎉 Welcome, ${currentUser.name}!`);
+    if (data.referral_bonus) {
+      showToast(`🎁 Welcome, ${currentUser.name}! +${data.referral_bonus} Referral Coins credited!`);
+    } else {
+      showToast(`🎉 Welcome, ${currentUser.name}!`);
+    }
   } catch (_) {
     if (err) err.textContent = "Server se connect nahi ho paya — dobara try karein";
   }
@@ -1548,9 +1553,9 @@ function renderCartModal() {
         <div style="flex:1">
           <div style="display:flex;align-items:center;gap:6px">
             <span class="veg-box sm"></span>
-            <span style="font-weight:800;font-size:13.5px">${c.name}</span>
+            <span style="font-weight:800;font-size:13.5px">${esc(c.name)}</span>
           </div>
-          ${c.note ? `<div class="muted" style="font-size:11px;margin-left:18px">${c.note}</div>` : ""}
+          ${c.note ? `<div class="muted" style="font-size:11px;margin-left:18px">${esc(c.note)}</div>` : ""}
           <div class="muted" style="font-size:12px;margin-left:18px">₹${c.price} × ${c.qty} = <strong>₹${c.price * c.qty}</strong></div>
         </div>
         <div class="cart-stepper">
@@ -1827,7 +1832,7 @@ function renderTracker() {
     .map((o) => {
       const normStatus = o.status === "Served" ? "Delivered" : o.status;
       const idx = steps.indexOf(normStatus);
-      const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
+      const itemsText = o.items.map((i) => `${esc(i.qty)}× ${esc(i.name)}`).join(", ");
       const pstat = o.payment_status || "Pending";
       const rateBtn = o.review
         ? `<span class="z-ghost-btn" style="flex:1;text-align:center;color:#D97706">★ ${o.review.rating}/5 Rated</span>`
@@ -1927,9 +1932,9 @@ function renderKitchenMenu() {
       (m) => `
       <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
-          <img src="${m.image_url}" alt="${m.name}" class="kitchen-thumb" loading="lazy" />
+          <img src="${m.image_url}" alt="${esc(m.name)}" class="kitchen-thumb" loading="lazy" />
           <div style="min-width:0">
-            <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.name}</div>
+            <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.name)}</div>
             <div class="muted">₹${m.price} ${m.bestseller ? "• ★" : ""}</div>
           </div>
         </div>

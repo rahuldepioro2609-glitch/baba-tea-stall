@@ -1051,8 +1051,26 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     db.close()
                     self._send_json({"error": "Login required"}, status=401)
                     return
-                name = str(data.get("name") or user["name"]).strip()[:80]
+                if "name" in data:
+                    name = str(data.get("name") or "").strip()[:80]
+                    if not name:
+                        db.close()
+                        self._send_json({"error": "Kripya apna naam darj karein"}, status=400)
+                        return
+                else:
+                    name = str(user.get("name") or "").strip()[:80]
                 address = str(data.get("address") if "address" in data else user["address"]).strip()[:200]
+                ref_in = re.sub(r"[^A-Za-z0-9]", "", str(data.get("referral_code") or "")).upper()[:12]
+                referral_bonus = 0
+                if ref_in and not (user.get("referred_by") or "").strip():
+                    referrer = db.fetchone(
+                        "SELECT phone FROM users WHERE UPPER(referral_code) = ? AND phone != ?",
+                        (ref_in, user["phone"]),
+                    )
+                    if referrer:
+                        referral_bonus = 25
+                        db.execute("UPDATE users SET coins = coins + 25 WHERE phone = ?", (referrer["phone"],))
+                        db.execute("UPDATE users SET coins = coins + 25, referred_by = ? WHERE phone = ?", (referrer["phone"], user["phone"]))
                 db.execute("UPDATE users SET name = ?, address = ? WHERE phone = ?", (name, address, user["phone"]))
                 db.commit()
                 updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
@@ -1060,7 +1078,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 updated["orders_count"] = user["orders_count"]
                 updated["is_admin"] = is_admin_phone(user["phone"])
                 db.close()
-                self._send_json({"ok": True, "user": updated})
+                self._send_json({"ok": True, "user": updated, "referral_bonus": referral_bonus})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return
