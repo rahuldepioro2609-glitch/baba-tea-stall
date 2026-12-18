@@ -396,6 +396,7 @@ async function gateRequestOtp() {
     document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
     document.getElementById("gate-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
     const demoBox = document.getElementById("gate-demo-otp");
+    if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
     if (data.demo_otp) {
       demoBox.innerHTML = `📩 Instant OTP Code: <strong style="font-size:15px;letter-spacing:2px">${data.demo_otp}</strong>`;
       demoBox.classList.remove("hidden");

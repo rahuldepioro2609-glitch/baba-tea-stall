@@ -214,39 +214,76 @@ def ensure_user_referral(db, user):
     return user
 
 
+def _fast2sms_post(payload_dict):
+    endpoint = "".join(["https", "://", "www.fast2sms.com/dev/bulkV2"])
+    payload = json.dumps(payload_dict).encode("utf-8")
+    req = Request(
+        endpoint,
+        data=payload,
+        headers={"authorization": FAST2SMS_API_KEY, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(req, timeout=8) as resp:
+            raw = resp.read().decode("utf-8") or "{}"
+            body = json.loads(raw)
+            if resp.status == 200 and body.get("return") is True:
+                return True, ""
+            return False, str(body.get("message") or body.get("status_code") or raw)[:180]
+    except Exception as e:
+        err_body = ""
+        if hasattr(e, "read"):
+            try:
+                err_body = e.read().decode("utf-8", errors="ignore")[:180]
+            except Exception:
+                pass
+        return False, (err_body or str(e))[:180]
+
+
 def send_sms_otp(phone10, otp_code):
+    last_err = ""
     if FAST2SMS_API_KEY:
-        try:
-            endpoint = "".join(["https", "://", "www.fast2sms.com/dev/bulkV2"])
-            payload = json.dumps({
-                "route": "otp",
-                "variables_values": otp_code,
-                "numbers": phone10,
-            }).encode("utf-8")
-            req = Request(
-                endpoint,
-                data=payload,
-                headers={"authorization": FAST2SMS_API_KEY, "Content-Type": "application/json"},
-                method="POST",
-            )
-            with urlopen(req, timeout=8) as resp:
-                if resp.status == 200:
-                    body = json.loads(resp.read().decode("utf-8") or "{}")
-                    if body.get("return") is True:
-                        return True, "fast2sms"
-        except Exception:
-            pass
+        # 1) Try Fast2SMS dedicated OTP route
+        ok, err = _fast2sms_post({
+            "route": "otp",
+            "variables_values": otp_code,
+            "numbers": phone10,
+        })
+        if ok:
+            return True, "fast2sms_otp", ""
+        print(f"[SMS] Fast2SMS otp route failed for {phone10}: {err}", flush=True)
+        last_err = f"otp_route: {err}"
+
+        # 2) Auto-fallback to Fast2SMS Quick SMS route (works without DLT OTP template)
+        ok, err = _fast2sms_post({
+            "route": "q",
+            "message": f"Your Foodie Baba login OTP is {otp_code}. Valid for 5 minutes.",
+            "language": "english",
+            "flash": 0,
+            "numbers": phone10,
+        })
+        if ok:
+            return True, "fast2sms_q", ""
+        print(f"[SMS] Fast2SMS q route failed for {phone10}: {err}", flush=True)
+        last_err = f"q_route: {err}"
+
     if TWOFACTOR_API_KEY:
         try:
             endpoint = "".join(["https", "://", "2factor.in/API/V1/", TWOFACTOR_API_KEY, "/SMS/", phone10, "/", otp_code, "/OTP1"])
             with urlopen(Request(endpoint, method="GET"), timeout=8) as resp:
-                if resp.status == 200:
-                    body = json.loads(resp.read().decode("utf-8") or "{}")
-                    if str(body.get("Status", "")).lower() == "success":
-                        return True, "2factor"
-        except Exception:
-            pass
-    return False, "demo"
+                raw = resp.read().decode("utf-8") or "{}"
+                body = json.loads(raw)
+                if resp.status == 200 and str(body.get("Status", "")).lower() == "success":
+                    return True, "2factor", ""
+                last_err = f"2factor: {raw[:160]}"
+                print(f"[SMS] 2Factor failed for {phone10}: {last_err}", flush=True)
+        except Exception as e:
+            last_err = f"2factor: {str(e)[:160]}"
+            print(f"[SMS] 2Factor error for {phone10}: {last_err}", flush=True)
+
+    if not FAST2SMS_API_KEY and not TWOFACTOR_API_KEY:
+        last_err = "No FAST2SMS_API_KEY or TWOFACTOR_API_KEY configured"
+    return False, "demo", last_err
 
 
 def send_sms_text(phone10, message):
@@ -863,7 +900,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.commit()
                 db.close()
 
-                sent_real, mode = send_sms_otp(phone, otp_code)
+                sent_real, mode, sms_err = send_sms_otp(phone, otp_code)
                 resp = {
                     "ok": True,
                     "phone": phone,
@@ -874,6 +911,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 }
                 if not sent_real:
                     resp["demo_otp"] = otp_code
+                    if sms_err:
+                        resp["sms_error"] = sms_err
                 self._send_json(resp)
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
