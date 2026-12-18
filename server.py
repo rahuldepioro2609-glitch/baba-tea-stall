@@ -403,7 +403,7 @@ def init_db():
         "is_open": "1",
         "prep_time": "20–25 mins",
         "delivery_fee": "0",
-        "banner_text": "🎉 खुशखबरी! सभी ऑर्डर पर Delivery बिल्कुल FREE है",
+        "banner_text": "☕ Direct Cafe Order — Zero Platform Fees",
         "upi_id": "paytm.s20zz3s@pty",
         "whatsapp_number": "917440872021",
     }
@@ -1255,7 +1255,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     max_redeem = min(int(auth_user["coins"]), int(subtotal * 0.20))
                     coins_used = max(0, max_redeem)
 
-                delivery_fee = store["delivery_fee"] if order_mode == "Delivery" else 0
+                delivery_fee = store["delivery_fee"] if order_mode == "Takeaway" else 0
                 total = max(0, subtotal - discount - coins_used + delivery_fee)
                 if auth_user:
                     coins_earned = max(1, total // 10)

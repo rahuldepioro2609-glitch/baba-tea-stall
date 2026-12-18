@@ -8,7 +8,7 @@ let storeSettings = {
   is_open: true,
   prep_time: "20–25 mins",
   delivery_fee: 0,
-  banner_text: "🎉 खुशखबरी! सभी ऑर्डर पर Delivery बिल्कुल FREE है",
+  banner_text: "☕ Direct Cafe Order — Zero Platform Fees",
   upi_id: "paytm.s20zz3s@pty",
   whatsapp_number: "917440872021",
   avg_rating: 4.9,
@@ -17,7 +17,7 @@ let storeSettings = {
 
 let activeCategory = "All";
 let quickFilter = "all";
-let orderMode = "Delivery";
+let orderMode = "Dine-In";
 let paymentMethod = "UPI";
 let appliedCoupon = { code: "", discount: 0 };
 let useCoinsInCart = false;
@@ -700,7 +700,7 @@ function initArea() {
   const saved = localStorage.getItem(LS_AREA_KEY);
   if (saved) {
     document.getElementById("selected-area").textContent = saved.split(",")[0];
-    document.getElementById("selected-sub").textContent = saved + (storeSettings.delivery_fee === 0 ? " • Free Delivery" : "");
+    document.getElementById("selected-sub").textContent = saved + " • Pure Veg Cafe";
     const locInp = document.getElementById("cust-loc");
     if (locInp && !locInp.value) locInp.value = saved;
   }
@@ -830,9 +830,9 @@ function applyStoreUI() {
     openPill.classList.toggle("closed", !storeSettings.is_open);
   }
   if (prepEl) prepEl.textContent = storeSettings.prep_time;
-  const delLabel = storeSettings.delivery_fee === 0 ? "FREE Delivery" : `₹${storeSettings.delivery_fee} Delivery`;
+  const delLabel = storeSettings.delivery_fee === 0 ? "Freshly Made" : `₹${storeSettings.delivery_fee} Packing`;
   if (delEl) delEl.textContent = delLabel;
-  if (cartEta) cartEta.textContent = `⚡ Delivery in ${storeSettings.prep_time} • ${delLabel}`;
+  if (cartEta) cartEta.textContent = `⚡ Ready in ${storeSettings.prep_time} • ${orderMode}`;
   if (ratingVal) ratingVal.textContent = `${storeSettings.avg_rating || 4.9} ★`;
   if (ratingCnt) ratingCnt.textContent = storeSettings.reviews_count > 0 ? `${storeSettings.reviews_count} verified ratings` : "1.2K+ ratings";
 
@@ -842,8 +842,8 @@ function applyStoreUI() {
       <div class="z-offer-chip">
         <span class="z-offer-ic">🏷️</span>
         <div>
-          <div class="z-offer-title">${storeSettings.delivery_fee === 0 ? "FREE DELIVERY" : `DELIVERY ₹${storeSettings.delivery_fee}`}</div>
-          <div class="z-offer-sub">${storeSettings.banner_text || "Fresh from Foodie Baba"}</div>
+          <div class="z-offer-title">${storeSettings.delivery_fee === 0 ? "DIRECT CAFE ORDER" : `PACKING ₹${storeSettings.delivery_fee}`}</div>
+          <div class="z-offer-sub">${storeSettings.banner_text || "Zero extra fees • Fresh from Foodie Baba"}</div>
         </div>
       </div>`;
     const couponChips = publicCoupons
@@ -960,8 +960,7 @@ function setOrderMode(mode) {
   });
   const locInput = document.getElementById("cust-loc");
   if (mode === "Dine-In") locInput.placeholder = "Table No. (e.g. Table 4)";
-  else if (mode === "Delivery") locInput.placeholder = "डिलीवरी पता / लोकेशन";
-  else locInput.placeholder = "Pickup Time (e.g. 15 mins में)";
+  else locInput.placeholder = "Counter Pickup Time (e.g. 10 mins में)";
 }
 
 function clearSearch() {
@@ -1247,7 +1246,7 @@ function changeCartKeyQty(key, delta) {
 }
 
 function getCartSubtotal() { return cart.reduce((s, c) => s + c.price * c.qty, 0); }
-function getCartDeliveryFee() { return orderMode === "Delivery" ? Number(storeSettings.delivery_fee || 0) : 0; }
+function getCartDeliveryFee() { return orderMode === "Takeaway" ? Number(storeSettings.delivery_fee || 0) : 0; }
 function getCoinsDiscount() {
   if (!currentUser || !useCoinsInCart || !currentUser.coins) return 0;
   return Math.min(currentUser.coins, Math.floor(getCartSubtotal() * 0.2));
@@ -1270,7 +1269,7 @@ function updateCartBar() {
   const last = cart[cart.length - 1];
   if (last && last.image_url) document.getElementById("cart-bar-thumb").src = last.image_url;
   document.getElementById("cart-bar-count").textContent = `${totalQty} item${totalQty > 1 ? "s" : ""} added`;
-  document.getElementById("cart-bar-total").textContent = `₹${getCartTotal()} • ${getCartDeliveryFee() === 0 ? "FREE Delivery" : `+₹${getCartDeliveryFee()} Del`}`;
+  document.getElementById("cart-bar-total").textContent = `₹${getCartTotal()} • ${orderMode}`;
   bar.classList.remove("hidden");
 }
 
@@ -1429,7 +1428,7 @@ function renderCartModal() {
     <div class="bill-line"><span>Item Total</span><span>₹${subtotal}</span></div>
     ${disc > 0 ? `<div class="bill-line" style="color:#16A34A;font-weight:700"><span>Coupon (${appliedCoupon.code})</span><span>−₹${disc}</span></div>` : ""}
     ${coinsDisc > 0 ? `<div class="bill-line" style="color:#D97706;font-weight:700"><span>🪙 Foodie Coins Redeemed</span><span>−₹${coinsDisc}</span></div>` : ""}
-    <div class="bill-line"><span>Delivery Fee</span><span>${delFee === 0 ? `<s style="color:#9CA3AF">₹30</s> <strong style="color:#24963F">FREE</strong>` : `₹${delFee}`}</span></div>
+    ${delFee > 0 ? `<div class="bill-line"><span>Packing Charge</span><span>₹${delFee}</span></div>` : `<div class="bill-line"><span>Cafe Service Charge</span><strong style="color:#24963F">FREE</strong></div>`}
     <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>`;
 }
 
@@ -1596,7 +1595,7 @@ function renderTracker() {
   const phoneFilter = (document.getElementById("tracker-phone-filter")?.value || "").trim();
   const list = phoneFilter ? orders.filter((o) => (o.customer_phone || "").includes(phoneFilter)) : orders;
   if (!list.length) {
-    wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Delivery टैब से आइटम चुनें!</div>`;
+    wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Menu टैब से आइटम चुनें!</div>`;
     return;
   }
   const steps = ["Placed", "Preparing", "Ready", "Delivered"];
@@ -1916,7 +1915,7 @@ async function loadAnalytics() {
     <div class="order-card">
       <div class="z-opt-title">💳 Payment Breakdown</div>
       <div class="z-bar-row"><span>UPI / Paytm</span><strong>₹${a.payment_split?.UPI || 0}</strong></div>
-      <div class="z-bar-row"><span>Cash on Delivery</span><strong>₹${a.payment_split?.Cash || 0}</strong></div>
+      <div class="z-bar-row"><span>Cash at Counter</span><strong>₹${a.payment_split?.Cash || 0}</strong></div>
       <div class="z-bar-row"><span>All-Time Revenue (${a.total_orders} orders • Avg ₹${a.avg_order_value})</span><strong>₹${a.total_revenue}</strong></div>
       <div class="z-bar-row"><span>Database Storage</span><strong>${a.db_engine === "postgres" ? "☁️ PostgreSQL Cloud" : "💾 SQLite Local"}</strong></div>
     </div>

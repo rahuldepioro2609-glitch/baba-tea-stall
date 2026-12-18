@@ -98,7 +98,7 @@
           <span class="z-pin">📍</span>
           <div class="z-loc-text">
             <div class="z-loc-title"><span id="selected-area">Indore</span> <span class="z-caret">▾</span></div>
-            <div class="z-loc-sub" id="selected-sub">Foodie Baba • Free Delivery</div>
+            <div class="z-loc-sub" id="selected-sub">Foodie Baba • Pure Veg Cafe</div>
           </div>
         </button>
         <div class="z-top-right">
@@ -197,9 +197,9 @@
         </div>
 
         <div class="z-rest-timeline">
-          <div class="z-tl-item"><span class="z-tl-dot"></span> <strong id="store-prep-time">20–25 mins</strong></div>
+          <div class="z-tl-item"><span class="z-tl-dot"></span> <strong id="store-prep-time">15–20 mins</strong></div>
           <span class="z-tl-sep">•</span>
-          <div class="z-tl-item green"><strong id="store-del-fee">FREE Delivery</strong></div>
+          <div class="z-tl-item green"><strong id="store-del-fee">Freshly Made</strong></div>
           <span class="z-tl-sep">•</span>
           <div class="z-tl-item"><span id="store-item-count">163</span> Items</div>
           <a href="tel:+917440872021" class="z-call-chip" style="margin-left:auto;">📞 Call</a>
@@ -208,10 +208,9 @@
         <!-- Deals For You Strip -->
         <div class="z-offers-strip" id="store-offers-strip"></div>
 
-        <!-- Order Mode Switch -->
+        <!-- Order Mode Switch (Cafe Only) -->
         <div class="z-mode-bar">
-          <button class="z-mode-btn active" data-mode="Delivery" onclick="setOrderMode('Delivery')">🛵 Delivery</button>
-          <button class="z-mode-btn" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dining</button>
+          <button class="z-mode-btn active" data-mode="Dine-In" onclick="setOrderMode('Dine-In')">🍽️ Dine-In</button>
           <button class="z-mode-btn" data-mode="Takeaway" onclick="setOrderMode('Takeaway')">🛍️ Takeaway</button>
         </div>
       </section>
@@ -290,7 +289,7 @@
           <span class="z-acc-meta"><span id="acc-saved-cnt">0</span> ▸</span>
         </button>
         <button type="button" class="z-acc-row" onclick="openLocationModal()">
-          <span>📍 Delivery Location</span>
+          <span>📍 Cafe / Table Area</span>
           <span class="z-acc-meta">Change ▸</span>
         </button>
         <a href="tel:+917440872021" class="z-acc-row" style="text-decoration:none;color:inherit">
@@ -314,7 +313,7 @@
       <div class="z-opt-card" style="margin-top:12px;">
         <div class="z-opt-title">Saved Profile & Default Address</div>
         <input id="acc-edit-name" type="text" placeholder="Full Name" class="z-modal-input" />
-        <input id="acc-edit-addr" type="text" placeholder="Default Delivery Address / Locality" class="z-modal-input" />
+        <input id="acc-edit-addr" type="text" placeholder="Preferred Table / Counter Note" class="z-modal-input" />
         <button class="z-primary-btn full-btn" style="margin-top:0" onclick="saveAccountProfile()">💾 Save Profile</button>
       </div>
       <button class="z-outline-btn full-btn" style="margin-top:4px;color:#DC2626;border-color:#FCA5A5" onclick="logoutUser()">🚪 Logout</button>
@@ -414,13 +413,13 @@
               </div>
               <button id="store-toggle-btn" class="z-ghost-btn" onclick="toggleShopOpen()">🟢 OPEN</button>
             </div>
-            <label class="muted" style="font-weight:700;">Preparation / Delivery Time</label>
+            <label class="muted" style="font-weight:700;">Preparation Time</label>
             <select id="set-prep-time" class="z-modal-input" style="margin-top:4px;">
               <option value="15–20 mins">15–20 mins (Fast)</option>
               <option value="20–25 mins">20–25 mins (Normal)</option>
               <option value="30–40 mins">30–40 mins (Rush Hour)</option>
             </select>
-            <label class="muted" style="font-weight:700;">Delivery Fee (₹ — 0 for FREE Delivery)</label>
+            <label class="muted" style="font-weight:700;">Service / Packing Charge (₹ — 0 for Free)</label>
             <input id="set-del-fee" type="number" min="0" value="0" class="z-modal-input" style="margin-top:4px;" />
             <label class="muted" style="font-weight:700;">Offer Banner Text</label>
             <input id="set-banner" type="text" class="z-modal-input" style="margin-top:4px;" />
@@ -470,20 +469,20 @@
     <div id="customer-bottom-wrap" class="z-bottom-wrap">
       <nav class="z-bottom-nav">
         <button id="tab-customer" class="z-nav-btn active" onclick="switchView('customer')">
-          <span class="z-nav-ic">🛵</span>
-          <span>Delivery</span>
+          <span class="z-nav-ic">🍽️</span>
+          <span>Menu</span>
         </button>
         <button id="tab-combos" class="z-nav-btn" onclick="openCombosTab()">
           <span class="z-nav-ic">🔥</span>
           <span>Combos</span>
         </button>
         <button id="tab-tracker" class="z-nav-btn" onclick="switchView('tracker')">
-          <span class="z-nav-ic">📦</span>
+          <span class="z-nav-ic">🧾</span>
           <span>Orders</span>
         </button>
         <button id="tab-account" class="z-nav-btn" onclick="switchView('account')">
           <span class="z-nav-ic">👤</span>
-          <span>Account</span>
+          <span>Profile</span>
         </button>
       </nav>
     </div>
@@ -546,7 +545,7 @@
         <div class="z-opt-card">
           <div class="z-opt-title">Saved Profile & Default Address</div>
           <input id="prof-edit-name" type="text" placeholder="Full Name" class="z-modal-input" />
-          <input id="prof-edit-addr" type="text" placeholder="Default Delivery Address / Locality" class="z-modal-input" />
+          <input id="prof-edit-addr" type="text" placeholder="Preferred Table / Counter Note" class="z-modal-input" />
           <button class="z-primary-btn full-btn" style="margin-top:0" onclick="saveUserProfile()">💾 Save Profile</button>
         </div>
         <div class="z-grid-2" style="margin-bottom:10px;">
@@ -589,7 +588,7 @@
   <div id="location-modal" class="modal-backdrop hidden" onclick="closeLocationModal()">
     <div class="z-drawer-sheet" onclick="event.stopPropagation()">
       <div class="z-drawer-head">
-        <span>📍 Select Delivery Area</span>
+        <span>📍 Select Table / Seating</span>
         <button class="close-btn" onclick="closeLocationModal()">✕</button>
       </div>
       <div class="z-loc-chips">
@@ -697,7 +696,7 @@
       <div class="modal-head">
         <div>
           <h3>Foodie Baba</h3>
-          <div class="z-eta-pill" id="cart-eta-pill">⚡ Delivery in 20–25 mins • FREE</div>
+          <div class="z-eta-pill" id="cart-eta-pill">⚡ Freshly prepared in 15–20 mins</div>
         </div>
         <button class="close-btn" onclick="closeCartModal()">✕</button>
       </div>
@@ -735,13 +734,13 @@
 
       <!-- Customer Details -->
       <div class="z-form-card">
-        <div class="z-opt-title">Delivery / Order Details</div>
+        <div class="z-opt-title">Table / Pickup Details</div>
         <input id="cust-name" type="text" placeholder="आपका नाम (Full Name)" />
         <input id="cust-phone" type="tel" placeholder="मोबाइल नंबर (Phone Number)" />
-        <input id="cust-loc" type="text" placeholder="डिलीवरी पता / लोकेशन" />
+        <input id="cust-loc" type="text" placeholder="Table No. (e.g. Table 4) ya Counter Pickup" />
         <div class="chip-row" id="pay-methods" style="margin-top:4px;">
           <button class="chip active" onclick="selectPay(this, 'UPI')">Paytm / UPI QR</button>
-          <button class="chip" onclick="selectPay(this, 'Cash')">Cash on Delivery</button>
+          <button class="chip" onclick="selectPay(this, 'Cash')">Pay at Counter</button>
         </div>
       </div>
 
