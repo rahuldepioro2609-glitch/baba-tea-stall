@@ -733,7 +733,7 @@ async function editOrderAddress(orderId, currentAddr) {
   if (apiMode) {
     const res = await fetch("./api/orders/address", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: adminHeaders(true),
       body: JSON.stringify({ id: orderId, table_or_address: clean }),
     });
     if (!res.ok) { showToast("Could not update address"); return; }
@@ -1673,7 +1673,7 @@ async function submitOrderReview() {
   if (!apiMode) { closeRateModal(); showToast("⭐ Thank you for rating!"); return; }
   const res = await fetch("./api/reviews", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: adminHeaders(true),
     body: JSON.stringify({ order_id, rating: selectedRating, comment }),
   });
   if (res.ok) {

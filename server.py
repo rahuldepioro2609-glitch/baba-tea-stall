@@ -22,7 +22,6 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "baba_tea.db")
 SEED_PATH = os.path.join(BASE_DIR, "menu.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
-KITCHEN_PIN = os.environ.get("KITCHEN_PIN", "1234")
 ADMIN_PHONES = {
     re.sub(r"\D", "", p)[-10:]
     for p in os.environ.get("ADMIN_PHONES", "7440872021").split(",")
@@ -663,7 +662,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
             writer.writerow([
                 "Order Code", "DateTime (IST)", "Customer", "Phone", "Mode",
                 "Address/Table", "Items", "Subtotal", "Coupon Discount", "Coins Used",
-                "Delivery Fee", "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
+                "Packing Fee", "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
             ])
             for r in rows:
                 items = json.loads(r["items_json"])
@@ -973,10 +972,20 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Valid order_id and rating (1-5) required"}, status=400)
                     return
                 db = get_db()
+                auth_user = self._get_current_user(db)
+                if not auth_user:
+                    db.close()
+                    self._send_json({"error": "Login required to submit review"}, status=401)
+                    return
                 order = db.fetchone("SELECT * FROM orders WHERE id = ?", (order_id,))
                 if not order:
                     db.close()
                     self._send_json({"error": "Order not found"}, status=404)
+                    return
+                order_p10 = re.sub(r"\D", "", str(order.get("customer_phone") or ""))[-10:]
+                if not auth_user.get("is_admin") and order_p10 != auth_user["phone"]:
+                    db.close()
+                    self._send_json({"error": "You can only review your own order"}, status=403)
                     return
                 db.upsert("reviews", ["order_id"], {
                     "order_id": order["id"],
@@ -1213,7 +1222,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 table_or_address = str(data.get("table_or_address") or "").strip()
                 cooking_instructions = str(data.get("cooking_instructions") or "").strip()[:200]
                 payment_utr = str(data.get("payment_utr") or "").strip()[:40]
-                order_mode = str(data.get("order_mode") or "Delivery").strip()
+                order_mode = str(data.get("order_mode") or "Dine-In").strip()
                 payment_method = str(data.get("payment_method") or "UPI").strip()
 
                 if not customer_name or not customer_phone or not table_or_address:
@@ -1221,7 +1230,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Name, phone, and address/table are required"}, status=400)
                     return
                 if order_mode not in ("Delivery", "Dine-In", "Takeaway"):
-                    order_mode = "Delivery"
+                    order_mode = "Dine-In"
                 if payment_method not in ("UPI", "Cash", "Card"):
                     payment_method = "UPI"
 
@@ -1358,16 +1367,27 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Address / Table required"}, status=400)
                     return
                 db = get_db()
-                cur = db.execute(
+                auth_user = self._get_current_user(db)
+                if not auth_user:
+                    db.close()
+                    self._send_json({"error": "Login required to update address"}, status=401)
+                    return
+                order = db.fetchone("SELECT id, customer_phone FROM orders WHERE id = ?", (order_id,))
+                if not order:
+                    db.close()
+                    self._send_json({"error": "Order not found"}, status=404)
+                    return
+                order_p10 = re.sub(r"\D", "", str(order.get("customer_phone") or ""))[-10:]
+                if not auth_user.get("is_admin") and order_p10 != auth_user["phone"]:
+                    db.close()
+                    self._send_json({"error": "You can only edit your own order"}, status=403)
+                    return
+                db.execute(
                     "UPDATE orders SET table_or_address = ?, updated_at = ? WHERE id = ?",
                     (address, int(time.time()), order_id),
                 )
                 db.commit()
-                updated = cur.rowcount
                 db.close()
-                if not updated:
-                    self._send_json({"error": "Order not found"}, status=404)
-                    return
                 self._send_json({"ok": True, "table_or_address": address})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
