@@ -1158,27 +1158,50 @@ function renderMindCarousel() {
     .join("");
 }
 
+/* Attractive MRP & Discount Display Helper (does not change actual charged price) */
+function getPriceMeta(itemOrPrice) {
+  const price = Math.round(Number(typeof itemOrPrice === "object" ? itemOrPrice.price : itemOrPrice) || 0);
+  const explicitMrp = typeof itemOrPrice === "object" ? Math.round(Number(itemOrPrice.mrp) || 0) : 0;
+  let mrp = explicitMrp > price ? explicitMrp : 0;
+  if (!mrp && price > 0) {
+    if (price >= 60) mrp = Math.ceil((price / 0.70) / 10) * 10;
+    else if (price >= 20) mrp = Math.ceil((price / 0.72) / 5) * 5;
+    else mrp = Math.ceil((price / 0.75) / 5) * 5;
+    if (mrp <= price) mrp = price + 5;
+  }
+  const save = Math.max(0, mrp - price);
+  const pct = mrp > 0 ? Math.round((save / mrp) * 100) : 0;
+  return { price, mrp, save, pct };
+}
+
 function renderTopPicks() {
   const picks = menuItems.filter((m) => m.bestseller && m.in_stock).slice(0, 8);
   const wrap = document.getElementById("toppicks-carousel");
   if (!picks.length) { document.getElementById("toppicks-section").classList.add("hidden"); return; }
   wrap.innerHTML = picks
-    .map(
-      (p) => `
+    .map((p) => {
+      const pm = getPriceMeta(p);
+      return `
       <div class="z-pick-card" onclick="openDishDetail(${p.id})">
         <img src="${p.image_url}" alt="${p.name}" loading="lazy" />
         <div class="z-pick-overlay">
-          <span class="z-pick-badge">★ ${p.rating}</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <span class="z-pick-badge">★ ${p.rating}</span>
+            ${pm.save > 0 ? `<span class="z-pick-off">${pm.pct}% OFF</span>` : ""}
+          </div>
           <div>
             <div class="z-pick-name">${p.name}</div>
             <div class="z-pick-foot">
-              <span class="z-pick-price">₹${p.price}</span>
+              <div style="display:flex;align-items:baseline;gap:5px;flex-wrap:wrap">
+                <span class="z-pick-price">₹${pm.price}</span>
+                ${pm.save > 0 ? `<span class="z-pick-mrp">₹${pm.mrp}</span>` : ""}
+              </div>
               <button class="z-pick-add" onclick="event.stopPropagation(); handleAdd(${p.id})">ADD +</button>
             </div>
           </div>
         </div>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
 }
 
@@ -1275,7 +1298,11 @@ function renderMenu() {
                 </div>
                 <div class="z-dish-name" onclick="openDishDetail(${item.id})">${item.name}</div>
                 <div class="z-dish-rating">★ ${item.rating}</div>
-                <div class="z-dish-price">₹${item.price}</div>
+                ${(() => {
+                  const pm = getPriceMeta(item);
+                  return `<div class="z-dish-price">₹${pm.price} ${pm.save > 0 ? `<span class="z-mrp-strike">₹${pm.mrp}</span>` : ""}</div>
+                          ${pm.save > 0 ? `<div class="z-disc-tag">🏷️ ${pm.pct}% OFF • Save ₹${pm.save}</div>` : ""}`;
+                })()}
                 ${item.description ? `<div class="z-dish-desc">${item.description}</div>` : ""}
                 <div class="z-dish-actions-mini">
                   <button class="z-mini-ic ${isSaved ? "saved" : ""}" onclick="toggleSave(${item.id}, event)">${isSaved ? "❤️" : "🤍"}</button>
@@ -1312,7 +1339,10 @@ function openDishDetail(id) {
   detailTarget = item;
   document.getElementById("detail-img").src = item.image_url;
   document.getElementById("detail-name").textContent = item.name;
-  document.getElementById("detail-price").textContent = `₹${item.price}`;
+  const pm = getPriceMeta(item);
+  document.getElementById("detail-price").innerHTML = pm.save > 0
+    ? `₹${pm.price} <span class="z-mrp-strike">₹${pm.mrp}</span> <span class="z-disc-pill">${pm.pct}% OFF • Save ₹${pm.save}</span>`
+    : `₹${pm.price}`;
   document.getElementById("detail-rating").textContent = `★ ${item.rating}`;
   document.getElementById("detail-bestseller").classList.toggle("hidden", !item.bestseller);
   document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Foodie Baba.`;
@@ -1568,7 +1598,11 @@ function renderCartModal() {
             <span style="font-weight:800;font-size:13.5px">${esc(c.name)}</span>
           </div>
           ${c.note ? `<div class="muted" style="font-size:11px;margin-left:18px">${esc(c.note)}</div>` : ""}
-          <div class="muted" style="font-size:12px;margin-left:18px">₹${c.price} × ${c.qty} = <strong>₹${c.price * c.qty}</strong></div>
+          ${(() => {
+            const matched = menuItems.find((m) => m.id === c.id);
+            const pm = getPriceMeta(matched ? { ...matched, price: c.price } : c);
+            return `<div class="muted" style="font-size:12px;margin-left:18px">₹${c.price} ${pm.save > 0 ? `<span class="z-mrp-strike sm">₹${pm.mrp}</span>` : ""} × ${c.qty} = <strong>₹${c.price * c.qty}</strong>${pm.save > 0 ? ` <span class="z-disc-inline">Save ₹${pm.save * c.qty}</span>` : ""}</div>`;
+          })()}
         </div>
         <div class="cart-stepper">
           <button onclick="changeCartKeyQty('${c.key.replace(/'/g, "\\'")}', -1)">−</button>
@@ -1619,7 +1653,10 @@ function renderCartModal() {
         <img src="${u.image_url}" alt="${u.name}" />
         <div class="z-upsell-name">${u.name}</div>
         <div class="z-upsell-foot">
-          <span style="font-size:12px;font-weight:800">₹${u.price}</span>
+          ${(() => {
+            const pm = getPriceMeta(u);
+            return `<span style="font-size:12px;font-weight:800">₹${pm.price} ${pm.save > 0 ? `<span class="z-mrp-strike xs">₹${pm.mrp}</span>` : ""}</span>`;
+          })()}
           <button class="z-upsell-add" onclick="quickUpsellAdd(${u.id})">ADD +</button>
         </div>
       </div>`
@@ -1630,13 +1667,24 @@ function renderCartModal() {
   const disc = appliedCoupon.discount || 0;
   const coinsDisc = getCoinsDiscount();
   const total = getCartTotal();
+  let mrpTotal = 0;
+  cart.forEach((c) => {
+    const matched = menuItems.find((m) => m.id === c.id);
+    const pm = getPriceMeta(matched ? { ...matched, price: c.price } : c);
+    mrpTotal += pm.mrp * c.qty;
+  });
+  const mrpSavings = Math.max(0, mrpTotal - subtotal);
+  const totalSavings = mrpSavings + disc + coinsDisc;
   document.getElementById("bill-box").innerHTML = `
     <div class="z-opt-title">Bill Summary</div>
+    ${mrpSavings > 0 ? `<div class="bill-line"><span>MRP Total</span><span class="z-mrp-strike">₹${mrpTotal}</span></div>` : ""}
+    ${mrpSavings > 0 ? `<div class="bill-line" style="color:#047857;font-weight:700"><span>Foodie Baba Discount</span><span>−₹${mrpSavings}</span></div>` : ""}
     <div class="bill-line"><span>Item Total</span><span>₹${subtotal}</span></div>
     ${disc > 0 ? `<div class="bill-line" style="color:#16A34A;font-weight:700"><span>Coupon (${appliedCoupon.code})</span><span>−₹${disc}</span></div>` : ""}
     ${coinsDisc > 0 ? `<div class="bill-line" style="color:#D97706;font-weight:700"><span>🪙 Foodie Coins Redeemed</span><span>−₹${coinsDisc}</span></div>` : ""}
     ${delFee > 0 ? `<div class="bill-line"><span>Packing Charge</span><span>₹${delFee}</span></div>` : `<div class="bill-line"><span>Cafe Service Charge</span><strong style="color:#24963F">FREE</strong></div>`}
-    <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>`;
+    <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>
+    ${totalSavings > 0 ? `<div class="z-bill-savings">🎉 You save <strong>₹${totalSavings}</strong> on this order!</div>` : ""}`;
   const idEl = document.getElementById("upi-id-text");
   if (idEl) idEl.textContent = getUpiId();
 }
