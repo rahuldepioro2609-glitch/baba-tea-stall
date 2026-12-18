@@ -723,12 +723,20 @@ function renderMindCarousel() {
   const shortLabels = {
     "All": "All Menu",
     "🔥 Combo Deals": "Combos",
-    "🍛 दाल और सब्ज़ियाँ": "दाल-सब्ज़ी",
-    "🍚 रायता / चावल / पुलाव / रोटी": "रोटी-चावल",
-    "☕ चाय / फास्ट फूड": "चाय-मैगी",
-    "🥜 बिस्किट / नमकीन / चिप्स": "नमकीन",
+    "🍳 नाश्ता (Breakfast)": "नाश्ता",
+    "🍲 दाल (Dal)": "दाल",
+    "🧀 पनीर और स्पेशल सब्जियाँ": "पनीर स्पेशल",
+    "🍛 नॉर्मल सब्जियाँ": "सब्जियाँ",
+    "🫓 रोटी और नान": "रोटी-नान",
+    "🍚 चावल और पुलाव": "चावल-पुलाव",
+    "🥞 साउथ इंडियन": "साउथ इंडियन",
+    "🍜 चाइनीज़": "चाइनीज़",
+    "🍔 फास्ट फूड और स्नैक्स": "फास्ट फूड",
+    "🍮 मिठाई (Desserts)": "मिठाई",
+    "☕ चाय और ड्रिंक्स": "चाय-ड्रिंक्स",
+    "🥗 सलाद और रायता": "सलाद-रायता",
     "🥤 Cold Drinks": "Cold Drinks",
-    "🍽️ अन्य आइटम": "अन्य",
+    "🥜 बिस्किट / नमकीन / चिप्स": "नमकीन",
   };
   const cats = ["All", ...new Set(menuItems.map((i) => i.category))];
   const wrap = document.getElementById("mind-carousel");
@@ -804,9 +812,14 @@ function renderMenu() {
     if (quickFilter === "bestseller") fOk = Boolean(item.bestseller);
     else if (quickFilter === "combos") fOk = item.category.includes("Combo");
     else if (quickFilter === "under50") fOk = item.price <= 50;
+    else if (quickFilter === "breakfast") fOk = item.category.includes("नाश्ता");
+    else if (quickFilter === "paneer") fOk = item.category.includes("पनीर") || item.name.includes("पनीर");
+    else if (quickFilter === "south") fOk = item.category.includes("साउथ");
+    else if (quickFilter === "chinese") fOk = item.category.includes("चाइनीज़");
+    else if (quickFilter === "desserts") fOk = item.category.includes("मिठाई");
     else if (quickFilter === "saved") fOk = savedIds.has(item.id);
-    else if (quickFilter === "chai") fOk = item.category.includes("चाय") || item.category.includes("नमकीन");
-    else if (quickFilter === "drinks") fOk = item.category.includes("Cold Drinks");
+    else if (quickFilter === "chai") fOk = item.category.includes("चाय") || item.category.includes("Cold Drinks");
+    else if (quickFilter === "drinks") fOk = item.category.includes("Cold Drinks") || item.category.includes("ड्रिंक्स");
     return catOk && qOk && fOk;
   });
 
@@ -1139,8 +1152,8 @@ function renderCartModal() {
     .join("");
 
   const upsells = menuItems
-    .filter((m) => m.in_stock && ["कुल्हड़ चाय", "स्पेशल चाय", "Pani bottle", "🥤 Thums Up (500 ml)", "तवा रोटी"].includes(m.name))
-    .slice(0, 5);
+    .filter((m) => m.in_stock && ["कुल्हड़ चाय", "स्पेशल चाय", "मिनरल वाटर", "गुलाब जामुन (2 पीस)", "तवा रोटी", "बूंदी रायता"].includes(m.name))
+    .slice(0, 6);
   document.getElementById("upsell-strip").innerHTML = upsells
     .map(
       (u) => `

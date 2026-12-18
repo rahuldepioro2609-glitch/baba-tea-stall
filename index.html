@@ -165,7 +165,7 @@
             <div>
               <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG <span id="store-open-pill" class="z-open-pill">● OPEN</span></div>
               <div class="z-rest-name">Foodie Baba</div>
-              <div class="z-rest-cuisines">North Indian • Kulhad Chai • Fast Food • Beverages</div>
+              <div class="z-rest-cuisines">North Indian • South Indian • Chinese • Breakfast • Chai • Desserts</div>
             </div>
           </div>
           <div class="z-rating-box">
@@ -179,7 +179,7 @@
           <span class="z-tl-sep">•</span>
           <div class="z-tl-item green"><strong id="store-del-fee">FREE Delivery</strong></div>
           <span class="z-tl-sep">•</span>
-          <div class="z-tl-item"><span id="store-item-count">64</span> Items</div>
+          <div class="z-tl-item"><span id="store-item-count">163</span> Items</div>
           <a href="tel:+917440872021" class="z-call-chip" style="margin-left:auto;">📞 Call</a>
         </div>
 
@@ -212,9 +212,13 @@
         <button class="z-filter-chip" data-filter="combos" onclick="setQuickFilter('combos', this)">🔥 Combos</button>
         <button class="z-filter-chip" data-filter="bestseller" onclick="setQuickFilter('bestseller', this)">★ Bestseller</button>
         <button class="z-filter-chip" data-filter="under50" onclick="setQuickFilter('under50', this)">Under ₹50</button>
+        <button class="z-filter-chip" data-filter="breakfast" onclick="setQuickFilter('breakfast', this)">🍳 Breakfast</button>
+        <button class="z-filter-chip" data-filter="paneer" onclick="setQuickFilter('paneer', this)">🧀 Paneer</button>
+        <button class="z-filter-chip" data-filter="south" onclick="setQuickFilter('south', this)">🥞 South Indian</button>
+        <button class="z-filter-chip" data-filter="chinese" onclick="setQuickFilter('chinese', this)">🍜 Chinese</button>
+        <button class="z-filter-chip" data-filter="desserts" onclick="setQuickFilter('desserts', this)">🍮 Desserts</button>
+        <button class="z-filter-chip" data-filter="chai" onclick="setQuickFilter('chai', this)">☕ Chai & Drinks</button>
         <button class="z-filter-chip" data-filter="saved" onclick="setQuickFilter('saved', this)">❤️ Saved</button>
-        <button class="z-filter-chip" data-filter="chai" onclick="setQuickFilter('chai', this)">☕ Chai & Snacks</button>
-        <button class="z-filter-chip" data-filter="drinks" onclick="setQuickFilter('drinks', this)">🥤 Cold Drinks</button>
       </div>
 
       <!-- Collapsible Menu Accordions -->
@@ -290,12 +294,20 @@
             </div>
             <select id="new-item-cat" class="z-modal-input">
               <option value="🔥 Combo Deals">🔥 Combo Deals</option>
-              <option value="☕ चाय / फास्ट फूड">☕ चाय / फास्ट फूड</option>
-              <option value="🍛 दाल और सब्ज़ियाँ">🍛 दाल और सब्ज़ियाँ</option>
-              <option value="🍚 रायता / चावल / पुलाव / रोटी">🍚 रायता / चावल / पुलाव / रोटी</option>
-              <option value="🥜 बिस्किट / नमकीन / चिप्स">🥜 बिस्किट / नमकीन / चिप्स</option>
+              <option value="🍳 नाश्ता (Breakfast)">🍳 नाश्ता (Breakfast)</option>
+              <option value="🍲 दाल (Dal)">🍲 दाल (Dal)</option>
+              <option value="🧀 पनीर और स्पेशल सब्जियाँ">🧀 पनीर और स्पेशल सब्जियाँ</option>
+              <option value="🍛 नॉर्मल सब्जियाँ">🍛 नॉर्मल सब्जियाँ</option>
+              <option value="🫓 रोटी और नान">🫓 रोटी और नान</option>
+              <option value="🍚 चावल और पुलाव">🍚 चावल और पुलाव</option>
+              <option value="🥞 साउथ इंडियन">🥞 साउथ इंडियन</option>
+              <option value="🍜 चाइनीज़">🍜 चाइनीज़</option>
+              <option value="🍔 फास्ट फूड और स्नैक्स">🍔 फास्ट फूड और स्नैक्स</option>
+              <option value="🍮 मिठाई (Desserts)">🍮 मिठाई (Desserts)</option>
+              <option value="☕ चाय और ड्रिंक्स">☕ चाय और ड्रिंक्स</option>
+              <option value="🥗 सलाद और रायता">🥗 सलाद और रायता</option>
               <option value="🥤 Cold Drinks">🥤 Cold Drinks</option>
-              <option value="🍽️ अन्य आइटम">🍽️ अन्य आइटम</option>
+              <option value="🥜 बिस्किट / नमकीन / चिप्स">🥜 बिस्किट / नमकीन / चिप्स</option>
             </select>
             <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">📸 Dish Photo (Optional — auto-compressed)</label>
             <input id="new-item-photo" type="file" accept="image/*" class="z-modal-input" onchange="previewUploadPhoto(this, 'new')" />
