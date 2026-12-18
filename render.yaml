@@ -2,7 +2,7 @@ services:
   - type: web
     name: baba-tea-stall-order-app
     runtime: python
-    buildCommand: ""
+    buildCommand: "pip install -r requirements.txt"
     startCommand: python3 server.py
     envVars:
       - key: PYTHON_VERSION
