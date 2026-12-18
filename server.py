@@ -245,6 +245,32 @@ def send_sms_otp(phone10, otp_code):
     return False, "demo"
 
 
+def send_sms_text(phone10, message):
+    """Send transactional/order-update SMS via Fast2SMS if key is configured."""
+    phone10 = normalize_phone(phone10)
+    if not phone10 or not FAST2SMS_API_KEY:
+        return False
+    try:
+        endpoint = "".join(["https", "://", "www.fast2sms.com/dev/bulkV2"])
+        payload = json.dumps({
+            "route": "q",
+            "message": str(message)[:160],
+            "language": "english",
+            "flash": 0,
+            "numbers": phone10,
+        }).encode("utf-8")
+        req = Request(
+            endpoint,
+            data=payload,
+            headers={"authorization": FAST2SMS_API_KEY, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urlopen(req, timeout=6) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
 def init_db():
     db = get_db()
     pk = "SERIAL PRIMARY KEY" if db.is_pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
@@ -600,6 +626,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 "menu_items": items_cnt,
                 "is_open": store["is_open"],
                 "db_engine": store["db_engine"],
+                "sms_provider": "fast2sms" if FAST2SMS_API_KEY else ("2factor" if TWOFACTOR_API_KEY else "demo"),
             })
             return
 
@@ -834,6 +861,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "phone": phone,
                     "sms_mode": mode,
+                    "sms_sent": sent_real,
                     "is_existing_user": bool(existing_user),
                     "expires_in": 300,
                 }
@@ -1346,14 +1374,24 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Invalid status"}, status=400)
                     return
                 db = get_db()
-                cur = db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
-                db.commit()
-                updated = cur.rowcount
-                db.close()
-                if not updated:
+                ord_row = db.fetchone("SELECT id, order_code, customer_name, customer_phone, total FROM orders WHERE id = ?", (order_id,))
+                if not ord_row:
+                    db.close()
                     self._send_json({"error": "Order not found"}, status=404)
                     return
-                self._send_json({"ok": True})
+                db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
+                db.commit()
+                db.close()
+                sms_map = {
+                    "Approved": f"Foodie Baba: Order {ord_row["order_code"]} APPROVED! Kitchen mein tayar hoga.",
+                    "Ready": f"Foodie Baba: Order {ord_row["order_code"]} READY hai! Counter/Table par le lein.",
+                    "Delivered": f"Foodie Baba: Order {ord_row["order_code"]} (Rs.{ord_row["total"]}) Delivered. Dhanyavaad!",
+                    "Cancelled": f"Foodie Baba: Order {ord_row["order_code"]} cancelled. Help: +91 7440872021",
+                }
+                sms_sent = False
+                if status in sms_map:
+                    sms_sent = send_sms_text(ord_row["customer_phone"], sms_map[status])
+                self._send_json({"ok": True, "sms_sent": sms_sent})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return
