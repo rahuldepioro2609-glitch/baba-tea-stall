@@ -1,6 +1,6 @@
 {
-  "name": "Baba Tea Stall — Online Order",
-  "short_name": "Baba Tea Stall",
+  "name": "Foodie Baba — Online Order",
+  "short_name": "Foodie Baba",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#e23744",

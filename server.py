@@ -2,16 +2,20 @@ import csv
 import io
 import json
 import os
+import re
+import secrets
 import sqlite3
 import time
 from datetime import datetime, timezone, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "baba_tea.db")
 SEED_PATH = os.path.join(BASE_DIR, "menu.json")
 KITCHEN_PIN = os.environ.get("KITCHEN_PIN", "1234")
+FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "").strip()
 IST = timezone(timedelta(hours=5, minutes=30))
 
 ALLOWED_STATIC_FILES = {
@@ -32,6 +36,40 @@ def get_db():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
+
+
+def normalize_phone(raw):
+    digits = re.sub(r"\D", "", str(raw or ""))
+    if len(digits) >= 10:
+        digits = digits[-10:]
+    if len(digits) == 10 and digits[0] in "6789":
+        return digits
+    return ""
+
+
+def send_sms_otp(phone10, otp_code):
+    if not FAST2SMS_API_KEY:
+        return False, "demo"
+    try:
+        endpoint = "".join(["https", "://", "www.fast2sms.com/dev/bulkV2"])
+        payload = json.dumps({
+            "route": "otp",
+            "variables_values": otp_code,
+            "numbers": phone10,
+        }).encode("utf-8")
+        req = Request(
+            endpoint,
+            data=payload,
+            headers={
+                "authorization": FAST2SMS_API_KEY,
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        with urlopen(req, timeout=8) as resp:
+            return resp.status == 200, "sms"
+    except Exception:
+        return False, "demo"
 
 
 def init_db():
@@ -72,6 +110,8 @@ def init_db():
             items_json TEXT NOT NULL,
             subtotal INTEGER NOT NULL,
             discount INTEGER NOT NULL DEFAULT 0,
+            coins_used INTEGER NOT NULL DEFAULT 0,
+            coins_earned INTEGER NOT NULL DEFAULT 0,
             delivery_fee INTEGER NOT NULL DEFAULT 0,
             total INTEGER NOT NULL,
             status TEXT NOT NULL DEFAULT 'Placed',
@@ -81,12 +121,13 @@ def init_db():
         """
     )
 
-    # Safe schema migrations for existing DBs
     existing_cols = {r[1] for r in cur.execute("PRAGMA table_info(orders)").fetchall()}
     migrations = [
         ("payment_status", "TEXT NOT NULL DEFAULT 'Pending'"),
         ("cooking_instructions", "TEXT NOT NULL DEFAULT ''"),
         ("coupon_code", "TEXT NOT NULL DEFAULT ''"),
+        ("coins_used", "INTEGER NOT NULL DEFAULT 0"),
+        ("coins_earned", "INTEGER NOT NULL DEFAULT 0"),
         ("delivery_fee", "INTEGER NOT NULL DEFAULT 0"),
         ("updated_at", "INTEGER NOT NULL DEFAULT 0"),
     ]
@@ -97,6 +138,56 @@ def init_db():
     cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_created ON orders(created_at DESC)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status)")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_orders_phone ON orders(customer_phone)")
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            phone TEXT PRIMARY KEY,
+            name TEXT NOT NULL DEFAULT '',
+            address TEXT NOT NULL DEFAULT '',
+            coins INTEGER NOT NULL DEFAULT 25,
+            created_at INTEGER NOT NULL,
+            last_login INTEGER NOT NULL
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS otp_sessions (
+            phone TEXT PRIMARY KEY,
+            otp_code TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            last_sent INTEGER NOT NULL DEFAULT 0
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS auth_tokens (
+            token TEXT PRIMARY KEY,
+            phone TEXT NOT NULL,
+            expires_at INTEGER NOT NULL
+        )
+        """
+    )
+
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER UNIQUE,
+            order_code TEXT NOT NULL DEFAULT '',
+            customer_name TEXT NOT NULL DEFAULT '',
+            customer_phone TEXT NOT NULL DEFAULT '',
+            rating INTEGER NOT NULL,
+            comment TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
 
     cur.execute(
         """
@@ -122,9 +213,8 @@ def init_db():
         """
     )
 
-    # Seed store settings if empty
     default_settings = {
-        "store_name": "Baba Tea Stall",
+        "store_name": "Foodie Baba",
         "is_open": "1",
         "prep_time": "20–25 mins",
         "delivery_fee": "0",
@@ -134,8 +224,8 @@ def init_db():
     }
     for k, v in default_settings.items():
         cur.execute("INSERT OR IGNORE INTO store_settings (key, value) VALUES (?, ?)", (k, v))
+    cur.execute("UPDATE store_settings SET value = 'Foodie Baba' WHERE key = 'store_name' AND value = 'Baba Tea Stall'")
 
-    # Seed default coupons if empty
     if cur.execute("SELECT COUNT(*) FROM coupons").fetchone()[0] == 0:
         cur.executemany(
             """
@@ -148,7 +238,6 @@ def init_db():
             ],
         )
 
-    # Seed 64 menu items if empty
     if cur.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] == 0 and os.path.exists(SEED_PATH):
         with open(SEED_PATH, encoding="utf-8") as f:
             seed_items = json.load(f)
@@ -167,14 +256,19 @@ def init_db():
 def load_store_settings(conn):
     rows = conn.execute("SELECT key, value FROM store_settings").fetchall()
     s = {r["key"]: r["value"] for r in rows}
+    rev = conn.execute("SELECT COUNT(*) as cnt, AVG(rating) as avg_r FROM reviews").fetchone()
+    avg_rating = round(float(rev["avg_r"]), 1) if rev and rev["cnt"] > 0 else 4.9
+    reviews_count = int(rev["cnt"]) if rev else 0
     return {
-        "store_name": s.get("store_name", "Baba Tea Stall"),
+        "store_name": s.get("store_name", "Foodie Baba"),
         "is_open": s.get("is_open", "1") == "1",
         "prep_time": s.get("prep_time", "20–25 mins"),
         "delivery_fee": int(s.get("delivery_fee", "0") or 0),
         "banner_text": s.get("banner_text", ""),
         "upi_id": s.get("upi_id", "paytm.s20zz3s@pty"),
         "whatsapp_number": s.get("whatsapp_number", "917440872021"),
+        "avg_rating": avg_rating,
+        "reviews_count": reviews_count,
     }
 
 
@@ -196,7 +290,7 @@ def compute_coupon_discount(conn, code, subtotal):
     return row["code"], disc, None
 
 
-class BabaTeaHandler(SimpleHTTPRequestHandler):
+class FoodieBabaHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=BASE_DIR, **kwargs)
 
@@ -225,6 +319,35 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             raise ValueError("Payload too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
+
+    def _get_auth_token(self):
+        auth = (self.headers.get("Authorization") or "").strip()
+        if auth.lower().startswith("bearer "):
+            return auth[7:].strip()
+        return ""
+
+    def _get_current_user(self, conn):
+        token = self._get_auth_token()
+        if not token:
+            return None
+        now = int(time.time())
+        row = conn.execute(
+            """
+            SELECT u.* FROM auth_tokens t
+            JOIN users u ON u.phone = t.phone
+            WHERE t.token = ? AND t.expires_at > ?
+            """,
+            (token, now),
+        ).fetchone()
+        if not row:
+            return None
+        user = dict(row)
+        cnt = conn.execute(
+            "SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'",
+            (f"%{user['phone']}%",),
+        ).fetchone()[0]
+        user["orders_count"] = cnt
+        return user
 
     def _has_valid_pin(self, query_params=None):
         pin = (self.headers.get("X-Kitchen-Pin") or "").strip()
@@ -259,7 +382,17 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             items_cnt = conn.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0]
             store = load_store_settings(conn)
             conn.close()
-            self._send_json({"status": "ok", "menu_items": items_cnt, "is_open": store["is_open"]})
+            self._send_json({"status": "ok", "brand": store["store_name"], "menu_items": items_cnt, "is_open": store["is_open"]})
+            return
+
+        if path.endswith("/api/auth/me"):
+            conn = get_db()
+            user = self._get_current_user(conn)
+            conn.close()
+            if not user:
+                self._send_json({"error": "Not logged in"}, status=401)
+                return
+            self._send_json({"user": user})
             return
 
         if path.endswith("/api/store"):
@@ -268,6 +401,18 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             coupons = [dict(r) for r in conn.execute("SELECT * FROM coupons WHERE active = 1 ORDER BY min_order ASC").fetchall()]
             conn.close()
             self._send_json({"store": store, "coupons": coupons})
+            return
+
+        if path.endswith("/api/reviews"):
+            conn = get_db()
+            rows = [dict(r) for r in conn.execute("SELECT * FROM reviews ORDER BY id DESC LIMIT 30").fetchall()]
+            rev = conn.execute("SELECT COUNT(*) as cnt, AVG(rating) as avg_r FROM reviews").fetchone()
+            conn.close()
+            self._send_json({
+                "reviews": rows,
+                "count": int(rev["cnt"]) if rev else 0,
+                "avg_rating": round(float(rev["avg_r"]), 1) if rev and rev["cnt"] > 0 else 4.9,
+            })
             return
 
         if path.endswith("/api/menu"):
@@ -297,8 +442,8 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             writer = csv.writer(buf)
             writer.writerow([
                 "Order Code", "DateTime (IST)", "Customer", "Phone", "Mode",
-                "Address/Table", "Items", "Subtotal", "Discount", "Delivery Fee",
-                "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
+                "Address/Table", "Items", "Subtotal", "Coupon Discount", "Coins Used",
+                "Delivery Fee", "Total", "Payment Method", "Payment Status", "Order Status", "Notes"
             ])
             for r in rows:
                 items = json.loads(r["items_json"])
@@ -307,10 +452,10 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 writer.writerow([
                     r["order_code"], dt_str, r["customer_name"], r["customer_phone"],
                     r["order_mode"], r["table_or_address"], items_str, r["subtotal"],
-                    r["discount"], r["delivery_fee"], r["total"], r["payment_method"],
-                    r["payment_status"], r["status"], r["cooking_instructions"]
+                    r["discount"], r["coins_used"], r["delivery_fee"], r["total"],
+                    r["payment_method"], r["payment_status"], r["status"], r["cooking_instructions"]
                 ])
-            self._send_csv(buf.getvalue(), "baba_tea_stall_orders.csv")
+            self._send_csv(buf.getvalue(), "foodie_baba_orders.csv")
             return
 
         if path.endswith("/api/orders"):
@@ -323,11 +468,17 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 ).fetchall()
             else:
                 rows = conn.execute("SELECT * FROM orders ORDER BY id DESC LIMIT 60").fetchall()
+            reviewed_map = {
+                r["order_id"]: {"rating": r["rating"], "comment": r["comment"]}
+                for r in conn.execute("SELECT order_id, rating, comment FROM reviews").fetchall()
+            }
             conn.close()
             orders = []
             for r in rows:
                 d = dict(r)
                 d["items"] = json.loads(d.pop("items_json"))
+                if d["id"] in reviewed_map:
+                    d["review"] = reviewed_map[d["id"]]
                 orders.append(d)
             self._send_json({"orders": orders})
             return
@@ -337,6 +488,9 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 return
             conn = get_db()
             rows = conn.execute("SELECT * FROM orders ORDER BY id DESC").fetchall()
+            users_cnt = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+            recent_reviews = [dict(r) for r in conn.execute("SELECT * FROM reviews ORDER BY id DESC LIMIT 5").fetchall()]
+            rev_agg = conn.execute("SELECT COUNT(*) as cnt, AVG(rating) as avg_r FROM reviews").fetchone()
             conn.close()
 
             now_ist = datetime.now(IST)
@@ -350,6 +504,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
             payment_split = {"UPI": 0, "Cash": 0, "Card": 0}
             mode_split = {"Delivery": 0, "Dine-In": 0, "Takeaway": 0}
             dish_sales = {}
+            cust_spend = {}
 
             for r in rows:
                 if r["status"] == "Cancelled":
@@ -366,6 +521,12 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 om = r["order_mode"]
                 mode_split[om] = mode_split.get(om, 0) + 1
 
+                cph = r["customer_phone"]
+                if cph not in cust_spend:
+                    cust_spend[cph] = {"name": r["customer_name"], "phone": cph, "orders": 0, "spent": 0}
+                cust_spend[cph]["orders"] += 1
+                cust_spend[cph]["spent"] += int(r["total"])
+
                 for it in json.loads(r["items_json"]):
                     nm = it["name"]
                     if nm not in dish_sales:
@@ -374,6 +535,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                     dish_sales[nm]["revenue"] += int(it["qty"]) * int(it["price"])
 
             top_dishes = sorted(dish_sales.values(), key=lambda x: (-x["qty"], -x["revenue"]))[:6]
+            top_customers = sorted(cust_spend.values(), key=lambda x: (-x["spent"], -x["orders"]))[:5]
             aov = round(total_rev / total_orders) if total_orders else 0
             self._send_json({
                 "today_orders": today_orders,
@@ -382,6 +544,11 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 "total_revenue": total_rev,
                 "active_queue": active_queue,
                 "avg_order_value": aov,
+                "registered_users": users_cnt,
+                "avg_rating": round(float(rev_agg["avg_r"]), 1) if rev_agg and rev_agg["cnt"] > 0 else 4.9,
+                "reviews_count": int(rev_agg["cnt"]) if rev_agg else 0,
+                "recent_reviews": recent_reviews,
+                "top_customers": top_customers,
                 "payment_split": payment_split,
                 "mode_split": mode_split,
                 "top_dishes": top_dishes,
@@ -399,6 +566,183 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         path = parsed.path
+
+        if path.endswith("/api/auth/send-otp"):
+            try:
+                data = self._read_json()
+                phone = normalize_phone(data.get("phone"))
+                if not phone:
+                    self._send_json({"error": "Please enter a valid 10-digit Indian mobile number"}, status=400)
+                    return
+                now = int(time.time())
+                conn = get_db()
+                prev = conn.execute("SELECT last_sent FROM otp_sessions WHERE phone = ?", (phone,)).fetchone()
+                if prev and (now - int(prev["last_sent"])) < 15:
+                    wait_s = 15 - (now - int(prev["last_sent"]))
+                    conn.close()
+                    self._send_json({"error": f"Please wait {wait_s}s before requesting another OTP"}, status=429)
+                    return
+
+                otp_code = f"{secrets.randbelow(900000) + 100000}"
+                expires_at = now + 300
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO otp_sessions (phone, otp_code, expires_at, attempts, last_sent)
+                    VALUES (?, ?, ?, 0, ?)
+                    """,
+                    (phone, otp_code, expires_at, now),
+                )
+                existing_user = conn.execute("SELECT name FROM users WHERE phone = ?", (phone,)).fetchone()
+                conn.commit()
+                conn.close()
+
+                sent_real, mode = send_sms_otp(phone, otp_code)
+                resp = {
+                    "ok": True,
+                    "phone": phone,
+                    "sms_mode": mode,
+                    "is_existing_user": bool(existing_user),
+                    "expires_in": 300,
+                }
+                if not sent_real:
+                    resp["demo_otp"] = otp_code
+                self._send_json(resp)
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/verify-otp"):
+            try:
+                data = self._read_json()
+                phone = normalize_phone(data.get("phone"))
+                otp = re.sub(r"\D", "", str(data.get("otp") or ""))
+                name_in = str(data.get("name") or "").strip()[:80]
+                if not phone or len(otp) != 6:
+                    self._send_json({"error": "Valid mobile number and 6-digit OTP required"}, status=400)
+                    return
+
+                now = int(time.time())
+                conn = get_db()
+                sess = conn.execute("SELECT * FROM otp_sessions WHERE phone = ?", (phone,)).fetchone()
+                if not sess:
+                    conn.close()
+                    self._send_json({"error": "OTP not requested or expired. Please request again."}, status=400)
+                    return
+                if now > int(sess["expires_at"]):
+                    conn.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
+                    conn.commit()
+                    conn.close()
+                    self._send_json({"error": "OTP expired. Please request a new OTP."}, status=400)
+                    return
+                if int(sess["attempts"]) >= 5:
+                    conn.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
+                    conn.commit()
+                    conn.close()
+                    self._send_json({"error": "Too many wrong attempts. Request a fresh OTP."}, status=429)
+                    return
+                if sess["otp_code"] != otp:
+                    conn.execute("UPDATE otp_sessions SET attempts = attempts + 1 WHERE phone = ?", (phone,))
+                    conn.commit()
+                    conn.close()
+                    self._send_json({"error": "Galat OTP — please check and try again"}, status=400)
+                    return
+
+                conn.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
+                existing = conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone()
+                is_new = False
+                if existing:
+                    new_name = name_in or existing["name"]
+                    conn.execute(
+                        "UPDATE users SET name = ?, last_login = ? WHERE phone = ?",
+                        (new_name, now, phone),
+                    )
+                else:
+                    is_new = True
+                    conn.execute(
+                        """
+                        INSERT INTO users (phone, name, address, coins, created_at, last_login)
+                        VALUES (?, ?, '', 25, ?, ?)
+                        """,
+                        (phone, name_in or "Foodie Guest", now, now),
+                    )
+
+                token = secrets.token_urlsafe(32)
+                conn.execute(
+                    "INSERT INTO auth_tokens (token, phone, expires_at) VALUES (?, ?, ?)",
+                    (token, phone, now + 30 * 86400),
+                )
+                conn.commit()
+                user = dict(conn.execute("SELECT * FROM users WHERE phone = ?", (phone,)).fetchone())
+                cnt = conn.execute(
+                    "SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'",
+                    (f"%{phone}%",),
+                ).fetchone()[0]
+                user["orders_count"] = cnt
+                conn.close()
+                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/profile"):
+            try:
+                data = self._read_json()
+                conn = get_db()
+                user = self._get_current_user(conn)
+                if not user:
+                    conn.close()
+                    self._send_json({"error": "Login required"}, status=401)
+                    return
+                name = str(data.get("name") or user["name"]).strip()[:80]
+                address = str(data.get("address") if "address" in data else user["address"]).strip()[:200]
+                conn.execute("UPDATE users SET name = ?, address = ? WHERE phone = ?", (name, address, user["phone"]))
+                conn.commit()
+                updated = dict(conn.execute("SELECT * FROM users WHERE phone = ?", (user["phone"],)).fetchone())
+                updated["orders_count"] = user["orders_count"]
+                conn.close()
+                self._send_json({"ok": True, "user": updated})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/logout"):
+            token = self._get_auth_token()
+            if token:
+                conn = get_db()
+                conn.execute("DELETE FROM auth_tokens WHERE token = ?", (token,))
+                conn.commit()
+                conn.close()
+            self._send_json({"ok": True})
+            return
+
+        if path.endswith("/api/reviews"):
+            try:
+                data = self._read_json()
+                order_id = int(data.get("order_id", 0))
+                rating = int(data.get("rating", 0))
+                comment = str(data.get("comment") or "").strip()[:240]
+                if order_id < 1 or rating < 1 or rating > 5:
+                    self._send_json({"error": "Valid order_id and rating (1-5) required"}, status=400)
+                    return
+                conn = get_db()
+                order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+                if not order:
+                    conn.close()
+                    self._send_json({"error": "Order not found"}, status=404)
+                    return
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO reviews (order_id, order_code, customer_name, customer_phone, rating, comment, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (order["id"], order["order_code"], order["customer_name"], order["customer_phone"], rating, comment, int(time.time())),
+                )
+                conn.commit()
+                conn.close()
+                self._send_json({"ok": True})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
 
         if path.endswith("/api/kitchen/verify"):
             try:
@@ -504,7 +848,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 image_url = str(data.get("image_url") or "./images/baba-tea-icon-192.png").strip()
                 bestseller = 1 if data.get("bestseller") else 0
                 customizable = 1 if data.get("customizable") else 0
-                desc = str(data.get("description") or f"Freshly prepared {name} at Baba Tea Stall.").strip()
+                desc = str(data.get("description") or f"Freshly prepared {name} at Foodie Baba.").strip()
                 conn = get_db()
                 cur = conn.cursor()
                 cur.execute(
@@ -603,7 +947,7 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 store = load_store_settings(conn)
                 if not store["is_open"]:
                     conn.close()
-                    self._send_json({"error": "Baba Tea Stall is currently closed for new orders."}, status=403)
+                    self._send_json({"error": "Foodie Baba is currently closed for new orders."}, status=403)
                     return
 
                 raw_items = data.get("items", [])
@@ -667,20 +1011,36 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": coupon_err}, status=400)
                     return
 
+                # Loyalty Coins redemption & earning for logged-in user
+                auth_user = self._get_current_user(conn)
+                coins_used = 0
+                coins_earned = 0
+                if auth_user and data.get("use_coins"):
+                    max_redeem = min(int(auth_user["coins"]), int(subtotal * 0.20))
+                    coins_used = max(0, max_redeem)
+
                 delivery_fee = store["delivery_fee"] if order_mode == "Delivery" else 0
-                total = max(0, subtotal - discount + delivery_fee)
+                total = max(0, subtotal - discount - coins_used + delivery_fee)
+                if auth_user:
+                    coins_earned = max(1, total // 10)
+                    new_balance = max(0, int(auth_user["coins"]) - coins_used + coins_earned)
+                    conn.execute(
+                        "UPDATE users SET coins = ?, name = COALESCE(NULLIF(?, ''), name), address = COALESCE(NULLIF(?, ''), address) WHERE phone = ?",
+                        (new_balance, customer_name[:80], table_or_address[:200], auth_user["phone"]),
+                    )
+
                 now = int(time.time())
-                order_code = f"BTS-{now % 10000:04d}"
+                order_code = f"FB-{now % 10000:04d}"
 
                 cur.execute(
                     """
                     INSERT INTO orders (
                         order_code, customer_name, customer_phone, order_mode,
                         table_or_address, payment_method, payment_status, cooking_instructions,
-                        coupon_code, items_json, subtotal, discount, delivery_fee, total,
-                        status, created_at, updated_at
+                        coupon_code, items_json, subtotal, discount, coins_used, coins_earned,
+                        delivery_fee, total, status, created_at, updated_at
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, 'Placed', ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Placed', ?, ?)
                     """,
                     (
                         order_code,
@@ -694,6 +1054,8 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                         json.dumps(verified_items, ensure_ascii=False),
                         subtotal,
                         discount,
+                        coins_used,
+                        coins_earned,
                         delivery_fee,
                         total,
                         now,
@@ -703,10 +1065,13 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
                 order_id = cur.lastrowid
                 conn.commit()
                 row = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
+                updated_coins = None
+                if auth_user:
+                    updated_coins = conn.execute("SELECT coins FROM users WHERE phone = ?", (auth_user["phone"],)).fetchone()["coins"]
                 conn.close()
                 out = dict(row)
                 out["items"] = json.loads(out.pop("items_json"))
-                self._send_json({"order": out}, status=201)
+                self._send_json({"order": out, "user_coins": updated_coins}, status=201)
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return
@@ -769,6 +1134,6 @@ class BabaTeaHandler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     init_db()
     port = int(os.environ.get("PORT", "5050"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), BabaTeaHandler)
-    print(f"Baba Tea Stall Order App running on port {port}")
+    server = ThreadingHTTPServer(("0.0.0.0", port), FoodieBabaHandler)
+    print(f"Foodie Baba Order App running on port {port}")
     server.serve_forever()

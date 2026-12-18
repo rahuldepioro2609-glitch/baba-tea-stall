@@ -4,13 +4,15 @@ let orders = [];
 let publicCoupons = [];
 let ownerCoupons = [];
 let storeSettings = {
-  store_name: "Baba Tea Stall",
+  store_name: "Foodie Baba",
   is_open: true,
   prep_time: "20–25 mins",
   delivery_fee: 0,
   banner_text: "🎉 खुशखबरी! सभी ऑर्डर पर Delivery बिल्कुल FREE है",
   upi_id: "paytm.s20zz3s@pty",
   whatsapp_number: "917440872021",
+  avg_rating: 4.9,
+  reviews_count: 0,
 };
 
 let activeCategory = "All";
@@ -18,6 +20,7 @@ let quickFilter = "all";
 let orderMode = "Delivery";
 let paymentMethod = "UPI";
 let appliedCoupon = { code: "", discount: 0 };
+let useCoinsInCart = false;
 let customTarget = null;
 let detailTarget = null;
 let customState = { sugar: "Normal Sugar", addon: "Standard" };
@@ -26,13 +29,19 @@ let toastTimer = null;
 let kitchenOrderFilter = "active";
 let soundEnabled = true;
 let lastKnownOrderCount = -1;
+let pendingOtpPhone = "";
+let resendTimer = null;
+let selectedRating = 5;
 
-const LS_ORDERS_KEY = "baba_tea_orders_v1";
-const LS_STOCK_KEY = "baba_tea_stock_v1";
-const LS_SAVED_KEY = "baba_tea_saved_v1";
-const LS_AREA_KEY = "baba_tea_area_v1";
-const SS_KITCHEN_PIN = "baba_tea_kitchen_pin";
+const LS_ORDERS_KEY = "foodie_baba_orders_v1";
+const LS_STOCK_KEY = "foodie_baba_stock_v1";
+const LS_SAVED_KEY = "foodie_baba_saved_v1";
+const LS_AREA_KEY = "foodie_baba_area_v1";
+const LS_AUTH_TOKEN = "foodie_baba_auth_token";
+const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
 
+let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
+let currentUser = null;
 let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
 let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
 
@@ -42,7 +51,7 @@ function showToast(msg) {
   el.textContent = msg;
   el.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+  toastTimer = setTimeout(() => el.classList.add("hidden"), 2400);
 }
 
 function playNewOrderBeep() {
@@ -69,6 +78,215 @@ function toggleOrderSound() {
   if (btn) btn.textContent = soundEnabled ? "🔔 Alert ON" : "🔕 Muted";
 }
 
+/* ================= MOBILE NUMBER + OTP AUTH ================= */
+async function loadCurrentUser() {
+  if (!authToken) {
+    currentUser = null;
+    updateAuthUI();
+    return;
+  }
+  try {
+    const res = await fetch("./api/auth/me", {
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      currentUser = data.user || null;
+      prefillUserFields();
+    } else {
+      authToken = "";
+      currentUser = null;
+      localStorage.removeItem(LS_AUTH_TOKEN);
+    }
+  } catch (_) {}
+  updateAuthUI();
+}
+
+function prefillUserFields() {
+  if (!currentUser) return;
+  const nameEl = document.getElementById("cust-name");
+  const phoneEl = document.getElementById("cust-phone");
+  const locEl = document.getElementById("cust-loc");
+  const trkEl = document.getElementById("tracker-phone-filter");
+  if (nameEl && !nameEl.value && currentUser.name && currentUser.name !== "Foodie Guest") nameEl.value = currentUser.name;
+  if (phoneEl && !phoneEl.value) phoneEl.value = currentUser.phone;
+  if (locEl && !locEl.value && currentUser.address) locEl.value = currentUser.address;
+  if (trkEl && !trkEl.value) trkEl.value = currentUser.phone;
+}
+
+function updateAuthUI() {
+  const pill = document.getElementById("auth-nav-btn");
+  if (!pill) return;
+  if (currentUser) {
+    const first = (currentUser.name || "User").split(" ")[0];
+    pill.textContent = `🪙 ${currentUser.coins || 0} • ${first}`;
+    pill.classList.add("logged-in");
+  } else {
+    pill.textContent = "👤 Login";
+    pill.classList.remove("logged-in");
+  }
+}
+
+function openAuthModal() {
+  const modal = document.getElementById("auth-modal");
+  const title = document.getElementById("auth-modal-title");
+  const stepPhone = document.getElementById("auth-step-phone");
+  const stepOtp = document.getElementById("auth-step-otp");
+  const profView = document.getElementById("auth-profile-view");
+
+  document.getElementById("auth-err").textContent = "";
+  document.getElementById("otp-err").textContent = "";
+
+  if (currentUser) {
+    title.textContent = "My Profile & Coins";
+    stepPhone.classList.add("hidden");
+    stepOtp.classList.add("hidden");
+    profView.classList.remove("hidden");
+    document.getElementById("prof-avatar").textContent = (currentUser.name || "F")[0].toUpperCase();
+    document.getElementById("prof-name").textContent = currentUser.name || "Foodie Guest";
+    document.getElementById("prof-phone").textContent = `+91 ${currentUser.phone}`;
+    document.getElementById("prof-coins").textContent = currentUser.coins || 0;
+    document.getElementById("prof-orders-cnt").textContent = currentUser.orders_count || 0;
+    document.getElementById("prof-edit-name").value = currentUser.name || "";
+    document.getElementById("prof-edit-addr").value = currentUser.address || "";
+  } else {
+    title.textContent = "Login with Mobile OTP";
+    profView.classList.add("hidden");
+    stepOtp.classList.add("hidden");
+    stepPhone.classList.remove("hidden");
+  }
+  modal.classList.remove("hidden");
+}
+
+function closeAuthModal() {
+  document.getElementById("auth-modal").classList.add("hidden");
+}
+
+function backToPhoneStep() {
+  document.getElementById("auth-step-otp").classList.add("hidden");
+  document.getElementById("auth-step-phone").classList.remove("hidden");
+}
+
+function startResendCountdown() {
+  const btn = document.getElementById("resend-otp-btn");
+  if (!btn) return;
+  clearInterval(resendTimer);
+  let left = 20;
+  btn.disabled = true;
+  btn.textContent = `Resend OTP in ${left}s`;
+  resendTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(resendTimer);
+      btn.disabled = false;
+      btn.textContent = "Resend OTP";
+    } else {
+      btn.textContent = `Resend OTP in ${left}s`;
+    }
+  }, 1000);
+}
+
+async function requestOtp() {
+  const inp = document.getElementById("auth-phone-input");
+  const err = document.getElementById("auth-err");
+  const raw = (inp.value || "").replace(/\D/g, "").slice(-10);
+  err.textContent = "";
+  if (raw.length !== 10 || !/^[6-9]/.test(raw)) {
+    err.textContent = "Kripya sahi 10-digit mobile number darj karein";
+    return;
+  }
+  const res = await fetch("./api/auth/send-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: raw }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    err.textContent = data.error || "Could not send OTP";
+    return;
+  }
+  pendingOtpPhone = data.phone;
+  document.getElementById("otp-phone-display").textContent = `+91 ${pendingOtpPhone}`;
+  document.getElementById("auth-name-wrap").classList.toggle("hidden", Boolean(data.is_existing_user));
+  const demoBox = document.getElementById("demo-otp-box");
+  if (data.demo_otp) {
+    demoBox.innerHTML = `📩 Instant OTP Code: <strong style="font-size:15px;letter-spacing:2px">${data.demo_otp}</strong>`;
+    demoBox.classList.remove("hidden");
+  } else {
+    demoBox.classList.add("hidden");
+  }
+  document.getElementById("auth-otp-input").value = "";
+  document.getElementById("auth-step-phone").classList.add("hidden");
+  document.getElementById("auth-step-otp").classList.remove("hidden");
+  startResendCountdown();
+  showToast("📩 OTP sent to +91 " + pendingOtpPhone);
+}
+
+async function verifyOtp() {
+  const otp = (document.getElementById("auth-otp-input").value || "").replace(/\D/g, "");
+  const name = (document.getElementById("auth-name-input").value || "").trim();
+  const err = document.getElementById("otp-err");
+  err.textContent = "";
+  if (otp.length !== 6) {
+    err.textContent = "6-digit OTP darj karein";
+    return;
+  }
+  const res = await fetch("./api/auth/verify-otp", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: pendingOtpPhone, otp, name }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    err.textContent = data.error || "OTP verification failed";
+    return;
+  }
+  authToken = data.token;
+  currentUser = data.user;
+  localStorage.setItem(LS_AUTH_TOKEN, authToken);
+  prefillUserFields();
+  updateAuthUI();
+  closeAuthModal();
+  renderCartModal();
+  renderTracker();
+  showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+}
+
+async function saveUserProfile() {
+  const name = (document.getElementById("prof-edit-name").value || "").trim();
+  const address = (document.getElementById("prof-edit-addr").value || "").trim();
+  if (!authToken) return;
+  const res = await fetch("./api/auth/profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+    body: JSON.stringify({ name, address }),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    currentUser = data.user;
+    document.getElementById("cust-name").value = currentUser.name;
+    document.getElementById("cust-loc").value = currentUser.address;
+    updateAuthUI();
+    closeAuthModal();
+    showToast("💾 Profile saved!");
+  }
+}
+
+async function logoutUser() {
+  if (authToken) {
+    fetch("./api/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${authToken}` } }).catch(() => {});
+  }
+  authToken = "";
+  currentUser = null;
+  useCoinsInCart = false;
+  localStorage.removeItem(LS_AUTH_TOKEN);
+  updateAuthUI();
+  closeAuthModal();
+  renderCartModal();
+  showToast("Logged out");
+}
+
+/* ================= OWNER PIN LOCK ================= */
 function updateKitchenLockUI() {
   const locked = !kitchenPin;
   const lockBox = document.getElementById("kitchen-lock-box");
@@ -123,7 +341,7 @@ function switchOwnerTab(tab) {
   if (tab === "store") { syncStoreForm(); loadOwnerCoupons(); }
 }
 
-/* Location Picker */
+/* ================= LOCATION PICKER ================= */
 function initArea() {
   const saved = localStorage.getItem(LS_AREA_KEY);
   if (saved) {
@@ -155,6 +373,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   initArea();
   await loadStore();
   await loadMenu();
+  await loadCurrentUser();
   await loadOrders();
   updateKitchenLockUI();
   setInterval(loadOrders, 5000);
@@ -184,6 +403,8 @@ function applyStoreUI() {
   const prepEl = document.getElementById("store-prep-time");
   const delEl = document.getElementById("store-del-fee");
   const cartEta = document.getElementById("cart-eta-pill");
+  const ratingVal = document.getElementById("store-rating-val");
+  const ratingCnt = document.getElementById("store-rating-cnt");
 
   if (closedBanner) closedBanner.classList.toggle("hidden", storeSettings.is_open);
   if (openPill) {
@@ -194,6 +415,8 @@ function applyStoreUI() {
   const delLabel = storeSettings.delivery_fee === 0 ? "FREE Delivery" : `₹${storeSettings.delivery_fee} Delivery`;
   if (delEl) delEl.textContent = delLabel;
   if (cartEta) cartEta.textContent = `⚡ Delivery in ${storeSettings.prep_time} • ${delLabel}`;
+  if (ratingVal) ratingVal.textContent = `${storeSettings.avg_rating || 4.9} ★`;
+  if (ratingCnt) ratingCnt.textContent = storeSettings.reviews_count > 0 ? `${storeSettings.reviews_count} verified ratings` : "1.2K+ ratings";
 
   const offersWrap = document.getElementById("store-offers-strip");
   if (offersWrap) {
@@ -202,7 +425,7 @@ function applyStoreUI() {
         <span class="z-offer-ic">🏷️</span>
         <div>
           <div class="z-offer-title">${storeSettings.delivery_fee === 0 ? "FREE DELIVERY" : `DELIVERY ₹${storeSettings.delivery_fee}`}</div>
-          <div class="z-offer-sub">${storeSettings.banner_text || "Fresh from Baba Tea Stall"}</div>
+          <div class="z-offer-sub">${storeSettings.banner_text || "Fresh from Foodie Baba"}</div>
         </div>
       </div>`;
     const couponChips = publicCoupons
@@ -372,8 +595,8 @@ function toggleSave(id, ev) {
 
 function shareDish(name, price, ev) {
   if (ev) ev.stopPropagation();
-  const text = `${name} — ₹${price} at Baba Tea Stall!`;
-  if (navigator.share) navigator.share({ title: "Baba Tea Stall", text }).catch(() => {});
+  const text = `${name} — ₹${price} at Foodie Baba!`;
+  if (navigator.share) navigator.share({ title: "Foodie Baba", text }).catch(() => {});
   else { navigator.clipboard?.writeText(text).catch(() => {}); showToast("🔗 Dish copied!"); }
 }
 
@@ -474,7 +697,7 @@ function openDishDetail(id) {
   document.getElementById("detail-price").textContent = `₹${item.price}`;
   document.getElementById("detail-rating").textContent = `★ ${item.rating}`;
   document.getElementById("detail-bestseller").classList.toggle("hidden", !item.bestseller);
-  document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Baba Tea Stall.`;
+  document.getElementById("detail-desc").textContent = `${item.category} • Freshly prepared 100% Pure Veg at Foodie Baba.`;
   const btn = document.getElementById("detail-add-btn");
   btn.textContent = item.in_stock ? `Add item — ₹${item.price}` : "Currently Out of Stock";
   btn.disabled = !item.in_stock;
@@ -559,7 +782,7 @@ function changeCartKeyQty(key, delta) {
   if (idx === -1) return;
   cart[idx].qty += delta;
   if (cart[idx].qty <= 0) cart.splice(idx, 1);
-  if (!cart.length) appliedCoupon = { code: "", discount: 0 };
+  if (!cart.length) { appliedCoupon = { code: "", discount: 0 }; useCoinsInCart = false; }
   renderMenu();
   updateCartBar();
   renderCartModal();
@@ -567,7 +790,19 @@ function changeCartKeyQty(key, delta) {
 
 function getCartSubtotal() { return cart.reduce((s, c) => s + c.price * c.qty, 0); }
 function getCartDeliveryFee() { return orderMode === "Delivery" ? Number(storeSettings.delivery_fee || 0) : 0; }
-function getCartTotal() { return Math.max(0, getCartSubtotal() - (appliedCoupon.discount || 0) + getCartDeliveryFee()); }
+function getCoinsDiscount() {
+  if (!currentUser || !useCoinsInCart || !currentUser.coins) return 0;
+  return Math.min(currentUser.coins, Math.floor(getCartSubtotal() * 0.2));
+}
+function getCartTotal() {
+  return Math.max(0, getCartSubtotal() - (appliedCoupon.discount || 0) - getCoinsDiscount() + getCartDeliveryFee());
+}
+
+function toggleUseCoins(checked) {
+  useCoinsInCart = checked;
+  renderCartModal();
+  updateCartBar();
+}
 
 function updateCartBar() {
   const bar = document.getElementById("cart-bar");
@@ -581,7 +816,7 @@ function updateCartBar() {
   bar.classList.remove("hidden");
 }
 
-function openCartModal() { renderCartModal(); document.getElementById("cart-modal").classList.remove("hidden"); }
+function openCartModal() { prefillUserFields(); renderCartModal(); document.getElementById("cart-modal").classList.remove("hidden"); }
 function closeCartModal() { document.getElementById("cart-modal").classList.add("hidden"); }
 
 function selectPay(btn, method) {
@@ -594,7 +829,7 @@ function selectPay(btn, method) {
 function payViaUpi() {
   const total = getCartTotal();
   if (!total) return;
-  const upiLink = "upi:" + `//pay?pa=${encodeURIComponent(storeSettings.upi_id)}&pn=Pradeep%20Jatav&am=${total}&cu=INR`;
+  const upiLink = "upi:" + `//pay?pa=${encodeURIComponent(storeSettings.upi_id)}&pn=Foodie%20Baba&am=${total}&cu=INR`;
   window.location.href = upiLink;
 }
 
@@ -652,9 +887,11 @@ async function applyCoupon(presetCode) {
 
 function renderCartModal() {
   const wrap = document.getElementById("cart-items-wrap");
+  const coinsBox = document.getElementById("cart-coins-box");
   if (!cart.length) {
     wrap.innerHTML = `<p class="muted">आपका कार्ट खाली है।</p>`;
     document.getElementById("bill-box").innerHTML = "";
+    if (coinsBox) coinsBox.innerHTML = "";
     return;
   }
   wrap.innerHTML = cart
@@ -678,6 +915,32 @@ function renderCartModal() {
     )
     .join("");
 
+  const subtotal = getCartSubtotal();
+  if (coinsBox) {
+    if (currentUser && currentUser.coins > 0) {
+      const maxSave = Math.min(currentUser.coins, Math.floor(subtotal * 0.2));
+      coinsBox.innerHTML = `
+        <label style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;">
+          <div>
+            <div style="font-weight:800;font-size:13px">🪙 Use Foodie Baba Coins</div>
+            <div class="muted">Balance: ${currentUser.coins} coins • Save up to ₹${maxSave} (20%)</div>
+          </div>
+          <input type="checkbox" ${useCoinsInCart ? "checked" : ""} ${maxSave <= 0 ? "disabled" : ""} onchange="toggleUseCoins(this.checked)" style="width:18px;height:18px;accent-color:#E23744" />
+        </label>`;
+    } else if (!currentUser) {
+      coinsBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:800;font-size:12.5px">🪙 Login for 25 FREE Foodie Coins</div>
+            <div class="muted">Earn & redeem coins on every order</div>
+          </div>
+          <button type="button" class="z-outline-btn" style="padding:6px 10px;font-size:12px;margin-top:0" onclick="openAuthModal()">Login</button>
+        </div>`;
+    } else {
+      coinsBox.innerHTML = `<div class="muted">🪙 Earn 1 Foodie Coin per ₹10 spent on this order!</div>`;
+    }
+  }
+
   document.getElementById("cart-coupon-chips").innerHTML = publicCoupons
     .map((c) => `<button type="button" class="chip ${appliedCoupon.code === c.code ? "active" : ""}" onclick="applyCoupon('${c.code}')">${c.code} (${c.discount_type === "percent" ? c.discount_value + "%" : "₹" + c.discount_value} OFF)</button>`)
     .join("");
@@ -699,14 +962,15 @@ function renderCartModal() {
     )
     .join("");
 
-  const subtotal = getCartSubtotal();
   const delFee = getCartDeliveryFee();
   const disc = appliedCoupon.discount || 0;
+  const coinsDisc = getCoinsDiscount();
   const total = getCartTotal();
   document.getElementById("bill-box").innerHTML = `
     <div class="z-opt-title">Bill Summary</div>
     <div class="bill-line"><span>Item Total</span><span>₹${subtotal}</span></div>
     ${disc > 0 ? `<div class="bill-line" style="color:#16A34A;font-weight:700"><span>Coupon (${appliedCoupon.code})</span><span>−₹${disc}</span></div>` : ""}
+    ${coinsDisc > 0 ? `<div class="bill-line" style="color:#D97706;font-weight:700"><span>🪙 Foodie Coins Redeemed</span><span>−₹${coinsDisc}</span></div>` : ""}
     <div class="bill-line"><span>Delivery Fee</span><span>${delFee === 0 ? `<s style="color:#9CA3AF">₹30</s> <strong style="color:#24963F">FREE</strong>` : `₹${delFee}`}</span></div>
     <div class="bill-total"><span>Grand Total</span><span>₹${total}</span></div>`;
 }
@@ -723,6 +987,7 @@ async function placeOrder(sendWhatsapp) {
   const itemsSnapshot = [...cart];
   const subtotal = getCartSubtotal();
   const disc = appliedCoupon.discount || 0;
+  const coinsDisc = getCoinsDiscount();
   const delFee = getCartDeliveryFee();
   const total = getCartTotal();
 
@@ -734,20 +999,28 @@ async function placeOrder(sendWhatsapp) {
     payment_method: paymentMethod,
     cooking_instructions: notes,
     coupon_code: appliedCoupon.code || "",
+    use_coins: useCoinsInCart,
     items: itemsSnapshot,
   };
 
   let ok = false;
   if (apiMode) {
+    const headers = { "Content-Type": "application/json" };
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
     const res = await fetch("./api/orders", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
     });
+    const respData = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      alert(err.error || "Order failed");
+      alert(respData.error || "Order failed");
       return;
+    }
+    if (currentUser && typeof respData.user_coins === "number") {
+      currentUser.coins = respData.user_coins;
+      currentUser.orders_count = (currentUser.orders_count || 0) + 1;
+      updateAuthUI();
     }
     ok = true;
   } else {
@@ -755,11 +1028,12 @@ async function placeOrder(sendWhatsapp) {
     const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
     localOrders.unshift({
       id: Date.now(),
-      order_code: `BTS-${String(now % 10000).padStart(4, "0")}`,
+      order_code: `FB-${String(now % 10000).padStart(4, "0")}`,
       ...payload,
       payment_status: "Pending",
       subtotal,
       discount: disc,
+      coins_used: coinsDisc,
       delivery_fee: delFee,
       total,
       status: "Placed",
@@ -772,12 +1046,13 @@ async function placeOrder(sendWhatsapp) {
   if (ok) {
     if (sendWhatsapp) {
       const lines = itemsSnapshot.map((i) => `${i.name}${i.note ? ` (${i.note})` : ""} x ${i.qty} = ₹${i.price * i.qty}`);
-      const msg = `*Baba Tea Stall - New Order*%0A%0A${encodeURIComponent(lines.join("\n"))}%0A%0A${disc ? `Coupon (${appliedCoupon.code}): -₹${disc}%0A` : ""}*Total: ₹${total}*%0Aमोड: ${encodeURIComponent(orderMode)}%0Aनाम: ${encodeURIComponent(name)}%0Aमोबाइल: ${encodeURIComponent(phone)}%0Aलोकेशन: ${encodeURIComponent(loc)}${notes ? `%0Aनोट: ${encodeURIComponent(notes)}` : ""}`;
+      const msg = `*Foodie Baba - New Order*%0A%0A${encodeURIComponent(lines.join("\n"))}%0A%0A${disc ? `Coupon (${appliedCoupon.code}): -₹${disc}%0A` : ""}${coinsDisc ? `Foodie Coins: -₹${coinsDisc}%0A` : ""}*Total: ₹${total}*%0Aमोड: ${encodeURIComponent(orderMode)}%0Aनाम: ${encodeURIComponent(name)}%0Aमोबाइल: ${encodeURIComponent(phone)}%0Aलोकेशन: ${encodeURIComponent(loc)}${notes ? `%0Aनोट: ${encodeURIComponent(notes)}` : ""}`;
       const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
       window.open(waBase + msg, "_blank");
     }
     cart = [];
     appliedCoupon = { code: "", discount: 0 };
+    useCoinsInCart = false;
     document.getElementById("cust-notes").value = "";
     document.getElementById("coupon-input").value = "";
     document.getElementById("coupon-msg").textContent = "";
@@ -787,6 +1062,36 @@ async function placeOrder(sendWhatsapp) {
     await loadOrders();
     switchView("tracker");
     showToast("🎉 Order Placed Successfully!");
+  }
+}
+
+/* ================= ORDER RATINGS ================= */
+function openRateModal(orderId, orderCode) {
+  document.getElementById("rate-order-id").value = orderId;
+  document.getElementById("rate-order-title").textContent = `Rate Order ${orderCode}`;
+  document.getElementById("rate-comment").value = "";
+  pickStar(5);
+  document.getElementById("rate-modal").classList.remove("hidden");
+}
+function closeRateModal() { document.getElementById("rate-modal").classList.add("hidden"); }
+function pickStar(n) {
+  selectedRating = n;
+  document.querySelectorAll("#star-picker button").forEach((b, i) => b.classList.toggle("active", i < n));
+}
+async function submitOrderReview() {
+  const order_id = parseInt(document.getElementById("rate-order-id").value, 10);
+  const comment = (document.getElementById("rate-comment").value || "").trim();
+  if (!apiMode) { closeRateModal(); showToast("⭐ Thank you for rating!"); return; }
+  const res = await fetch("./api/reviews", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ order_id, rating: selectedRating, comment }),
+  });
+  if (res.ok) {
+    closeRateModal();
+    await loadStore();
+    await loadOrders();
+    showToast("⭐ Thanks for your rating!");
   }
 }
 
@@ -811,7 +1116,7 @@ function printKot(orderId) {
     <html><head><title>KOT ${o.order_code}</title>
     <style>body{font-family:monospace;padding:12px;width:280px}h3{margin:0;text-align:center}hr{border:none;border-top:1px dashed #000}table{width:100%;font-size:13px}</style></head>
     <body>
-      <h3>BABA TEA STALL</h3>
+      <h3>FOODIE BABA</h3>
       <div style="text-align:center;font-size:11px">KITCHEN ORDER TICKET / RECEIPT</div><hr>
       <div><strong>${o.order_code}</strong> • ${o.order_mode}</div>
       <div>${o.customer_name} (${o.customer_phone})</div>
@@ -820,8 +1125,9 @@ function printKot(orderId) {
       <table>${itemsHtml}</table><hr>
       <div>Subtotal: ₹${o.subtotal}</div>
       ${o.discount ? `<div>Discount (${o.coupon_code}): -₹${o.discount}</div>` : ""}
+      ${o.coins_used ? `<div>Foodie Coins: -₹${o.coins_used}</div>` : ""}
       <div><strong>TOTAL: ₹${o.total}</strong> (${o.payment_method} - ${o.payment_status || "Pending"})</div><hr>
-      <div style="text-align:center;font-size:11px">Powered by Depioro Tech</div>
+      <div style="text-align:center;font-size:11px">Thank you for ordering at Foodie Baba!</div>
       <script>window.print();</script>
     </body></html>`);
   w.document.close();
@@ -841,6 +1147,9 @@ function renderTracker() {
       const idx = steps.indexOf(o.status);
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
       const pstat = o.payment_status || "Pending";
+      const rateBtn = o.review
+        ? `<span class="z-ghost-btn" style="flex:1;text-align:center;color:#D97706">★ ${o.review.rating}/5 Rated</span>`
+        : `<button class="z-ghost-btn" style="flex:1" onclick="openRateModal(${o.id}, '${o.order_code}')">⭐ Rate</button>`;
       return `
         <div class="order-card">
           <div class="order-top">
@@ -849,14 +1158,15 @@ function renderTracker() {
           </div>
           <div class="muted">${o.customer_name} • ${o.table_or_address} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
+          ${o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
           ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
           </div>
           <div class="order-foot-actions">
             <button class="z-ghost-btn" style="flex:1" onclick="reorderItems(${o.id})">↻ Reorder</button>
-            <button class="z-ghost-btn" style="flex:1" onclick="printKot(${o.id})">🧾 Receipt</button>
-            <a href="tel:+${storeSettings.whatsapp_number}" class="z-ghost-btn" style="flex:1;text-align:center;text-decoration:none;color:#1C1C1C">📞 Call</a>
+            ${rateBtn}
+            <button class="z-ghost-btn" style="flex:1" onclick="printKot(${o.id})">🧾 Bill</button>
           </div>
         </div>`;
     })
@@ -1050,7 +1360,7 @@ async function toggleStock(id, inStock) {
   await loadMenu();
 }
 
-/* Owner Analytics & CSV Export */
+/* Owner Analytics, CRM & Reviews */
 async function loadAnalytics() {
   const wrap = document.getElementById("analytics-wrap");
   if (!wrap) return;
@@ -1068,6 +1378,11 @@ async function loadAnalytics() {
       total_orders: valid.length,
       total_revenue: rev,
       avg_order_value: valid.length ? Math.round(rev / valid.length) : 0,
+      registered_users: 0,
+      avg_rating: 4.9,
+      reviews_count: 0,
+      recent_reviews: [],
+      top_customers: [],
       payment_split: { UPI: valid.filter((o) => o.payment_method === "UPI").reduce((s, o) => s + o.total, 0), Cash: valid.filter((o) => o.payment_method === "Cash").reduce((s, o) => s + o.total, 0) },
       top_dishes: [],
     };
@@ -1076,21 +1391,37 @@ async function loadAnalytics() {
     ? a.top_dishes.map((d) => `<div class="z-bar-row"><span>${d.name}</span><strong>${d.qty} sold • ₹${d.revenue}</strong></div>`).join("")
     : `<div class="muted">No dish sales recorded yet.</div>`;
 
+  const custHtml = (a.top_customers || []).length
+    ? a.top_customers.map((c) => `<div class="z-bar-row"><span>${c.name} (${c.phone})</span><strong>${c.orders} ord • ₹${c.spent}</strong></div>`).join("")
+    : `<div class="muted">No repeat customers yet.</div>`;
+
+  const revHtml = (a.recent_reviews || []).length
+    ? a.recent_reviews.map((r) => `<div class="z-bar-row"><span>${r.customer_name} • ${"★".repeat(r.rating)}${r.comment ? `<br><small class="muted">${r.comment}</small>` : ""}</span><strong>${r.order_code}</strong></div>`).join("")
+    : `<div class="muted">No customer reviews yet.</div>`;
+
   wrap.innerHTML = `
     <div class="z-stats-grid">
       <div class="stat-card"><div class="stat-val">₹${a.today_revenue}</div><div class="stat-lbl">Today Sales</div></div>
-      <div class="stat-card"><div class="stat-val">${a.today_orders}</div><div class="stat-lbl">Today Orders</div></div>
-      <div class="stat-card"><div class="stat-val">₹${a.avg_order_value}</div><div class="stat-lbl">Avg Order</div></div>
+      <div class="stat-card"><div class="stat-val">${a.registered_users || 0}</div><div class="stat-lbl">OTP Users</div></div>
+      <div class="stat-card"><div class="stat-val">${a.avg_rating || 4.9} ★</div><div class="stat-lbl">${a.reviews_count || 0} Reviews</div></div>
     </div>
     <div class="order-card">
       <div class="z-opt-title">💳 Payment Breakdown</div>
       <div class="z-bar-row"><span>UPI / Paytm</span><strong>₹${a.payment_split?.UPI || 0}</strong></div>
       <div class="z-bar-row"><span>Cash on Delivery</span><strong>₹${a.payment_split?.Cash || 0}</strong></div>
-      <div class="z-bar-row"><span>All-Time Revenue (${a.total_orders} orders)</span><strong>₹${a.total_revenue}</strong></div>
+      <div class="z-bar-row"><span>All-Time Revenue (${a.total_orders} orders • Avg ₹${a.avg_order_value})</span><strong>₹${a.total_revenue}</strong></div>
     </div>
     <div class="order-card">
       <div class="z-opt-title">🏆 Top Selling Dishes</div>
       ${topHtml}
+    </div>
+    <div class="order-card">
+      <div class="z-opt-title">👥 Loyal Customers</div>
+      ${custHtml}
+    </div>
+    <div class="order-card">
+      <div class="z-opt-title">⭐ Recent Reviews</div>
+      ${revHtml}
     </div>`;
 }
 

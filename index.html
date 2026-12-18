@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#E23744" />
-  <title>Baba Tea Stall — Order Food Online</title>
+  <title>Foodie Baba — Order Food Online</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./images/baba-tea-icon-192.png" />
   <link rel="stylesheet" href="./styles.css" />
@@ -14,9 +14,9 @@
   <div id="splash-screen" class="splash-screen">
     <div class="splash-center">
       <div class="splash-logo-wrap">
-        <img src="./images/baba-tea-icon-192.png" alt="Baba Tea Stall" class="splash-img" onerror="this.style.display='none'" />
+        <img src="./images/baba-tea-icon-192.png" alt="Foodie Baba" class="splash-img" onerror="this.style.display='none'" />
       </div>
-      <h1 class="splash-title">Baba Tea Stall</h1>
+      <h1 class="splash-title">Foodie Baba</h1>
       <p class="splash-tagline">100% Pure Veg • Fast Free Delivery</p>
     </div>
     <div class="splash-powered">
@@ -36,10 +36,11 @@
           <span class="z-pin">📍</span>
           <div class="z-loc-text">
             <div class="z-loc-title"><span id="selected-area">Indore</span> <span class="z-caret">▾</span></div>
-            <div class="z-loc-sub" id="selected-sub">Baba Tea Stall • Free Delivery</div>
+            <div class="z-loc-sub" id="selected-sub">Foodie Baba • Free Delivery</div>
           </div>
         </button>
         <div class="z-top-right">
+          <button id="auth-nav-btn" class="z-profile-pill" onclick="openAuthModal()">👤 Login</button>
           <div class="z-veg-toggle" title="100% Pure Veg Kitchen">
             <span class="z-veg-lbl">VEG<br>MODE</span>
             <span class="z-switch on"><span class="z-knob"></span></span>
@@ -49,7 +50,7 @@
 
       <!-- Shop Closed Banner (controlled by owner) -->
       <div id="shop-closed-banner" class="z-closed-banner hidden">
-        🔴 Baba Tea Stall is currently CLOSED for new orders. Please check back soon!
+        🔴 Foodie Baba is currently CLOSED for new orders. Please check back soon!
       </div>
 
       <!-- Elevated Search Bar -->
@@ -76,12 +77,12 @@
             </div>
             <img src="./images/dish_18.jpg" alt="Kulhad Chai" class="z-hero-img" />
           </div>
-          <div class="z-hero-card orange" onclick="jumpToCategory('🍛 दाल और सब्ज़ियाँ')">
+          <div class="z-hero-card orange" onclick="openAuthModal()">
             <div class="z-hero-left">
-              <span class="z-hero-tag">FRESH THALI</span>
-              <div class="z-hero-title">दाल & पनीर स्पेशल</div>
-              <div class="z-hero-sub">Half & Full plates from ₹50</div>
-              <span class="z-hero-cta">Explore ▸</span>
+              <span class="z-hero-tag">FOODIE COINS</span>
+              <div class="z-hero-title">25 FREE COINS</div>
+              <div class="z-hero-sub">Login with Mobile OTP & save on orders</div>
+              <span class="z-hero-cta">Claim Now ▸</span>
             </div>
             <img src="./images/dish_5.jpg" alt="Shahi Paneer" class="z-hero-img" />
           </div>
@@ -102,12 +103,12 @@
         <div class="z-rest-top">
           <div>
             <div class="z-pure-veg-strip"><span class="veg-box sm"></span> 100% PURE VEG <span id="store-open-pill" class="z-open-pill">● OPEN</span></div>
-            <div class="z-rest-name">Baba Tea Stall</div>
+            <div class="z-rest-name">Foodie Baba</div>
             <div class="z-rest-cuisines">North Indian • Kulhad Chai • Fast Food • Beverages</div>
           </div>
           <div class="z-rating-box">
-            <div class="z-rating-top">4.9 ★</div>
-            <div class="z-rating-bot">1.2K+ ratings</div>
+            <div class="z-rating-top" id="store-rating-val">4.9 ★</div>
+            <div class="z-rating-bot" id="store-rating-cnt">1.2K+ ratings</div>
           </div>
         </div>
 
@@ -117,9 +118,10 @@
           <div class="z-tl-item green"><strong id="store-del-fee">FREE Delivery</strong></div>
           <span class="z-tl-sep">•</span>
           <div class="z-tl-item"><span id="store-item-count">64</span> Items</div>
+          <a href="tel:+917440872021" class="z-call-chip" style="margin-left:auto;">📞 Call</a>
         </div>
 
-        <!-- Deals For You Strip (populated dynamically with live coupons) -->
+        <!-- Deals For You Strip -->
         <div class="z-offers-strip" id="store-offers-strip"></div>
 
         <!-- Order Mode Switch -->
@@ -158,7 +160,7 @@
       <!-- Store FSSAI / Footer Info -->
       <div class="z-menu-footer">
         <div class="z-fssai">100% Pure Veg Kitchen • Freshly Prepared</div>
-        <div class="z-menu-footer-sub">Baba Tea Stall • All prices inclusive</div>
+        <div class="z-menu-footer-sub">Foodie Baba • All prices inclusive</div>
       </div>
     </main>
 
@@ -179,7 +181,7 @@
     <main id="view-kitchen" class="main-content hidden">
       <div id="kitchen-lock-box" class="order-card" style="text-align:center;padding:28px 16px;">
         <div style="font-size:38px;margin-bottom:8px;">🔐</div>
-        <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Cafe Owner & Kitchen Login</h2>
+        <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Foodie Baba Owner Login</h2>
         <p class="muted" style="margin-bottom:16px;">Orders, Menu, Analytics & Store Settings ke liye PIN darj karein</p>
         <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" class="z-pin-input" onkeydown="if(event.key==='Enter') unlockKitchen()" />
         <div id="kitchen-pin-err" class="muted" style="color:#E23744;font-weight:700;margin-bottom:8px;"></div>
@@ -243,7 +245,7 @@
           <div id="kitchen-menu" class="z-card-stack"></div>
         </section>
 
-        <!-- SUB-TAB 3: SALES & BUSINESS ANALYTICS -->
+        <!-- SUB-TAB 3: SALES, CRM & REVIEWS -->
         <section id="otab-analytics" class="hidden">
           <div id="analytics-wrap" class="z-card-stack"></div>
           <button class="z-primary-btn full-btn" style="margin-top:12px;" onclick="downloadSalesCsv()">📥 Download Full Sales Report (CSV / Excel)</button>
@@ -330,6 +332,96 @@
     </div>
   </div>
 
+  <!-- Mobile Number + OTP Login & Customer Profile Sheet -->
+  <div id="auth-modal" class="modal-backdrop hidden" onclick="closeAuthModal()">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <div class="z-sheet-tag">FOODIE BABA ACCOUNT</div>
+          <h3 id="auth-modal-title">Login or Sign Up</h3>
+        </div>
+        <button class="close-btn" onclick="closeAuthModal()">✕</button>
+      </div>
+
+      <!-- Step 1: Enter Mobile Number -->
+      <div id="auth-step-phone" class="z-opt-card">
+        <div class="z-coins-promo">🪙 Get <strong>25 FREE Foodie Coins</strong> (₹25 value) on your first OTP login!</div>
+        <label class="muted" style="font-weight:700;display:block;margin-bottom:6px;">Enter Mobile Number</label>
+        <div class="z-phone-wrap">
+          <span class="z-cc">+91</span>
+          <input id="auth-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" onkeydown="if(event.key==='Enter') requestOtp()" />
+        </div>
+        <div id="auth-err" class="muted" style="color:#DC2626;font-weight:700;margin-top:6px;"></div>
+        <button id="send-otp-btn" class="z-primary-btn full-btn" onclick="requestOtp()">Send OTP ▸</button>
+      </div>
+
+      <!-- Step 2: Verify 6-Digit OTP -->
+      <div id="auth-step-otp" class="z-opt-card hidden">
+        <div class="muted" style="margin-bottom:8px;">OTP sent to <strong id="otp-phone-display"></strong> <button type="button" class="z-link-btn" onclick="backToPhoneStep()">Change</button></div>
+        <div id="demo-otp-box" class="z-demo-otp hidden"></div>
+        <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">Enter 6-Digit OTP</label>
+        <input id="auth-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input" onkeydown="if(event.key==='Enter') verifyOtp()" />
+        <div id="auth-name-wrap">
+          <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">Your Name</label>
+          <input id="auth-name-input" type="text" placeholder="e.g. Rahul Dhakad" class="z-modal-input" />
+        </div>
+        <div id="otp-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:6px;"></div>
+        <button id="verify-otp-btn" class="z-primary-btn full-btn" style="margin-top:0" onclick="verifyOtp()">Verify & Login ✓</button>
+        <div style="text-align:center;margin-top:10px;">
+          <button type="button" id="resend-otp-btn" class="z-link-btn" onclick="requestOtp()">Resend OTP</button>
+        </div>
+      </div>
+
+      <!-- Logged-in Customer Account View -->
+      <div id="auth-profile-view" class="hidden">
+        <div class="z-profile-hero">
+          <div class="z-avatar-circle" id="prof-avatar">F</div>
+          <div style="flex:1">
+            <div style="font-weight:900;font-size:17px" id="prof-name">Foodie Guest</div>
+            <div class="muted" id="prof-phone">+91 0000000000</div>
+          </div>
+          <div class="z-coins-badge">🪙 <span id="prof-coins">0</span> Coins</div>
+        </div>
+        <div class="z-opt-card">
+          <div class="z-opt-title">Saved Profile & Default Address</div>
+          <input id="prof-edit-name" type="text" placeholder="Full Name" class="z-modal-input" />
+          <input id="prof-edit-addr" type="text" placeholder="Default Delivery Address / Locality" class="z-modal-input" />
+          <button class="z-primary-btn full-btn" style="margin-top:0" onclick="saveUserProfile()">💾 Save Profile</button>
+        </div>
+        <div class="z-grid-2" style="margin-bottom:10px;">
+          <button class="z-ghost-btn" style="padding:11px" onclick="closeAuthModal(); switchView('tracker');">📦 My Orders (<span id="prof-orders-cnt">0</span>)</button>
+          <a href="tel:+917440872021" class="z-ghost-btn" style="padding:11px;text-align:center;text-decoration:none;color:#1C1C1C">📞 Call Foodie Baba</a>
+        </div>
+        <button class="z-outline-btn full-btn" style="margin-top:0" onclick="logoutUser()">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rate Order Modal -->
+  <div id="rate-modal" class="modal-backdrop hidden" onclick="closeRateModal()">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-head">
+        <div>
+          <div class="z-sheet-tag">RATE YOUR EXPERIENCE</div>
+          <h3 id="rate-order-title">Order Feedback</h3>
+        </div>
+        <button class="close-btn" onclick="closeRateModal()">✕</button>
+      </div>
+      <div class="z-opt-card" style="text-align:center;">
+        <input id="rate-order-id" type="hidden" />
+        <div id="star-picker" class="z-star-picker">
+          <button type="button" onclick="pickStar(1)">★</button>
+          <button type="button" onclick="pickStar(2)">★</button>
+          <button type="button" onclick="pickStar(3)">★</button>
+          <button type="button" onclick="pickStar(4)">★</button>
+          <button type="button" onclick="pickStar(5)">★</button>
+        </div>
+        <textarea id="rate-comment" rows="3" placeholder="Khana aur delivery kaisa laga? (optional)" class="z-modal-input" style="resize:none;margin-top:10px;"></textarea>
+        <button class="z-primary-btn full-btn" style="margin-top:0" onclick="submitOrderReview()">Submit Rating ★</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Location Picker Bottom Sheet -->
   <div id="location-modal" class="modal-backdrop hidden" onclick="closeLocationModal()">
     <div class="z-drawer-sheet" onclick="event.stopPropagation()">
@@ -343,7 +435,7 @@
         <button class="chip" onclick="pickArea('Palasia, Indore')">Palasia</button>
         <button class="chip" onclick="pickArea('Rajwada, Indore')">Rajwada</button>
         <button class="chip" onclick="pickArea('Rau, Indore')">Rau</button>
-        <button class="chip" onclick="pickArea('Dine-In at Baba Tea Stall')">At Stall (Dine-In)</button>
+        <button class="chip" onclick="pickArea('Dine-In at Foodie Baba')">At Stall (Dine-In)</button>
       </div>
       <input id="custom-area-input" type="text" placeholder="Or type your exact locality / landmark..." class="z-modal-input" />
       <button class="z-primary-btn full-btn" onclick="saveCustomArea()">Confirm Location</button>
@@ -439,13 +531,16 @@
     <div class="modal-sheet tall" onclick="event.stopPropagation()">
       <div class="modal-head">
         <div>
-          <h3>Baba Tea Stall</h3>
+          <h3>Foodie Baba</h3>
           <div class="z-eta-pill" id="cart-eta-pill">⚡ Delivery in 20–25 mins • FREE</div>
         </div>
         <button class="close-btn" onclick="closeCartModal()">✕</button>
       </div>
 
       <div id="cart-items-wrap" class="z-cart-list"></div>
+
+      <!-- Foodie Coins Redeem Box -->
+      <div id="cart-coins-box" class="z-opt-card"></div>
 
       <!-- Cooking Instructions -->
       <div class="z-opt-card">

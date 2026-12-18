@@ -505,3 +505,60 @@ body {
 .pay-badge.Paid { background: #DCFCE7; color: #166534; }
 .z-bar-row { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #F3F4F6; }
 .z-bar-row:last-child { border-bottom: none; }
+
+/* Profile Pill, OTP Auth, Foodie Coins & Star Ratings */
+.z-top-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.z-profile-pill {
+  border: 1px solid #FECDD3; background: var(--z-pink); color: var(--z-red);
+  font-size: 11.5px; font-weight: 800; padding: 6px 10px; border-radius: 999px;
+  cursor: pointer; white-space: nowrap; max-width: 126px; overflow: hidden; text-overflow: ellipsis;
+}
+.z-profile-pill.logged-in { background: #FFFBEB; border-color: #FCD34D; color: #92400E; }
+.z-call-chip {
+  font-size: 11px; font-weight: 800; color: var(--z-red); background: var(--z-pink);
+  border: 1px solid #FECDD3; padding: 3px 9px; border-radius: 999px; text-decoration: none;
+}
+.z-coins-promo {
+  background: #FFFBEB; border: 1px dashed #F59E0B; color: #92400E;
+  font-size: 12px; padding: 9px 11px; border-radius: 10px; margin-bottom: 12px;
+}
+.z-phone-wrap {
+  display: flex; align-items: center; border: 1.5px solid #D1D5DB;
+  border-radius: 12px; overflow: hidden; background: #fff;
+}
+.z-cc {
+  background: #F3F4F6; padding: 11px 12px; font-weight: 800; font-size: 14px;
+  color: #374151; border-right: 1px solid #E5E7EB;
+}
+.z-phone-wrap input {
+  border: none; outline: none; padding: 11px 12px; font-size: 15px; font-weight: 700;
+  width: 100%; letter-spacing: 0.8px;
+}
+.z-otp-input { text-align: center; font-size: 20px; font-weight: 900; letter-spacing: 6px; }
+.z-demo-otp {
+  background: #ECFDF5; border: 1px solid #6EE7B7; color: #065F46;
+  font-size: 12.5px; font-weight: 700; padding: 9px 12px; border-radius: 10px; margin-bottom: 10px;
+}
+.z-link-btn {
+  border: none; background: transparent; color: var(--z-red);
+  font-weight: 800; font-size: 12.5px; cursor: pointer; text-decoration: underline;
+}
+.z-profile-hero {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border: 1px solid var(--z-border); border-radius: 16px;
+  padding: 14px; margin-bottom: 10px;
+}
+.z-avatar-circle {
+  width: 44px; height: 44px; border-radius: 50%; background: var(--z-red); color: #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; flex-shrink: 0;
+}
+.z-coins-badge {
+  background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D;
+  font-size: 12px; font-weight: 900; padding: 6px 10px; border-radius: 999px; white-space: nowrap;
+}
+.z-star-picker { display: flex; justify-content: center; gap: 8px; }
+.z-star-picker button {
+  border: none; background: transparent; font-size: 34px; color: #D1D5DB; cursor: pointer; transition: transform 0.15s;
+}
+.z-star-picker button.active { color: #F59E0B; transform: scale(1.1); }
+
