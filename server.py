@@ -42,6 +42,9 @@ ALLOWED_STATIC_FILES = {
     "/sw.js",
     "/menu.json",
     "/qr.html",
+    "/privacy.html",
+    "/terms.html",
+    "/delete-account.html",
 }
 BLOCKED_EXTENSIONS = (".py", ".db", ".sqlite", ".wal", ".shm", ".yaml", ".yml", ".log", ".env", ".sh", ".md", ".txt")
 
@@ -990,13 +993,6 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     return
 
                 existing = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
-                existing_name = ((existing or {}).get("name") or "").strip()
-                needs_name = (not is_admin_phone(phone)) and (not existing or existing_name in ("", "Foodie Guest"))
-                if needs_name and not name_in:
-                    db.close()
-                    self._send_json({"error": "Kripya apna naam darj karein"}, status=400)
-                    return
-
                 db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
                 is_new = False
                 referral_bonus = 0
@@ -1020,7 +1016,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                             )
                     db.execute(
                         "INSERT INTO users (phone, name, address, coins, referral_code, referred_by, created_at, last_login) VALUES (?, ?, '', ?, ?, ?, ?, ?)",
-                        (phone, name_in or "Foodie Guest", 25 + referral_bonus, make_referral_code(phone), referred_by, now, now),
+                        (phone, name_in or "", 25 + referral_bonus, make_referral_code(phone), referred_by, now, now),
                     )
 
                 token = secrets.token_urlsafe(32)
@@ -1038,8 +1034,10 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 )
                 user = ensure_user_referral(db, user)
                 user["is_admin"] = is_admin_phone(phone)
+                final_name = (user.get("name") or "").strip()
+                needs_name = (not user["is_admin"]) and (final_name in ("", "Foodie Guest"))
                 db.close()
-                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new, "referral_bonus": referral_bonus})
+                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new, "needs_name": needs_name, "referral_bonus": referral_bonus})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return

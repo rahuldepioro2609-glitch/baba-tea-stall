@@ -704,7 +704,7 @@ body.dark .z-login-powered strong {
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 
-/* Full-Screen Zomato-Style Login Gate (Depioro9 Forest-Emerald Theme) */
+/* Full-Screen Login Gate (Exact Foodie Baba Screenshot Design) */
 .login-gate {
   position: fixed; inset: 0; z-index: 9000;
   background: #020D08;
@@ -714,70 +714,144 @@ body.dark .z-login-powered strong {
 .login-gate.gate-exit { opacity: 0; transform: translateY(18px); pointer-events: none; }
 .lg-shell {
   width: 100%; max-width: 460px; min-height: 100vh;
-  background: var(--z-bg); display: flex; flex-direction: column;
+  background: #F7F6F1; display: flex; flex-direction: column;
   overflow-y: auto; box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+  position: relative;
 }
 .lg-hero {
-  background: radial-gradient(circle at 50% 30%, #0B3D2E 0%, #072E22 58%, #04170F 100%);
-  color: #F7F6F1; padding: 16px 16px 34px;
-  border-radius: 0 0 30px 30px;
-  box-shadow: 0 12px 30px rgba(4, 23, 15, 0.28);
+  position: relative;
+  background: radial-gradient(circle at 50% 28%, #0E6B3A 0%, #074C2A 52%, #032B18 100%);
+  color: #F7F6F1; padding: 34px 16px 42px;
+  overflow: hidden;
 }
-.lg-hero-top {
-  display: flex; justify-content: flex-end; align-items: center; margin-bottom: 12px;
+.lg-hero-tagline-right {
+  position: absolute; top: 96px; right: 18px;
+  font-size: 13px; font-style: italic; font-weight: 700;
+  color: rgba(255, 255, 255, 0.88); line-height: 1.2;
+  transform: rotate(-7deg); text-align: center;
+  pointer-events: none;
 }
-.lg-top-pill {
-  border: 1px solid rgba(110, 231, 183, 0.35);
-  background: rgba(4, 23, 15, 0.45); color: #D1FAE5;
-  font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 999px;
-  cursor: pointer; backdrop-filter: blur(6px);
-}
-.lg-brand-center { text-align: center; padding: 4px 8px 4px; }
+.lg-brand-center { text-align: center; padding: 4px 8px 0; position: relative; z-index: 2; }
 .lg-logo-ring {
-  width: 126px; height: 126px; margin: 0 auto 12px;
-  border-radius: 50%; overflow: hidden; padding: 3px; background: #F1F0EC;
-  border: 3px solid rgba(110, 231, 183, 0.85);
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.32), 0 0 0 6px rgba(16, 185, 129, 0.16);
+  width: 128px; height: 128px; margin: 0 auto 14px;
+  border-radius: 50%; overflow: hidden; padding: 3px; background: #FFFDF7;
+  border: 3px solid #FACC15;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.32), 0 0 0 6px rgba(250, 204, 21, 0.16);
 }
 .lg-logo { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; display: block; }
-.lg-title {
-  font-size: 27px; font-weight: 800; letter-spacing: -0.6px;
-  background: linear-gradient(100deg, #FFFFFF 0%, #6EE7B7 60%, #2DD4BF 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
+.lg-title { font-size: 32px; font-weight: 900; letter-spacing: -0.7px; line-height: 1.1; }
+.lg-title-white { color: #FFFFFF; }
+.lg-title-gold { color: #FACC15; }
+.lg-title-underline {
+  width: 78px; height: 3px; border-radius: 99px;
+  background: linear-gradient(90deg, #10B981, #FACC15);
+  margin: 5px auto 8px;
 }
-.lg-sub { font-size: 13px; color: #D1FAE5; opacity: 0.92; margin-top: 4px; font-weight: 500; }
+.lg-sub { font-size: 12.5px; color: #ECFDF5; opacity: 0.94; font-weight: 600; }
 .lg-coins-chip {
   display: inline-block; margin-top: 12px;
-  background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(110, 231, 183, 0.38);
+  background: rgba(4, 23, 15, 0.32); border: 1px solid rgba(110, 231, 183, 0.52);
   color: #ECFDF5; font-size: 11.5px; font-weight: 600;
-  padding: 6px 14px; border-radius: 999px;
+  padding: 6px 15px; border-radius: 999px;
 }
-.lg-coins-chip strong { color: #6EE7B7; }
+.lg-coins-chip strong { color: #FACC15; }
+.lg-hero-wave {
+  position: absolute; left: 0; right: 0; bottom: -1px;
+  width: 100%; height: 34px; display: block;
+}
 .lg-body {
   flex: 1; display: flex; flex-direction: column;
-  padding: 22px 20px 26px; background: var(--z-bg);
+  padding: 16px 16px 20px; background: #F7F6F1;
+  position: relative; z-index: 2;
+}
+.lg-card {
+  background: #FFFFFF;
+  border-radius: 22px;
+  padding: 20px 18px 18px;
+  border: 1px solid #E5ECE7;
+  box-shadow: 0 10px 28px rgba(4, 43, 24, 0.08);
 }
 .lg-divider {
   display: flex; align-items: center; gap: 10px;
-  font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--z-sub);
+  font-size: 12px; font-weight: 900; letter-spacing: 0.8px; color: #0E1A15;
   margin-bottom: 16px;
 }
 .lg-divider::before, .lg-divider::after {
-  content: ""; flex: 1; height: 1px; background: var(--z-border);
+  content: ""; flex: 1; height: 1px; background: #E5E7EB;
+}
+.lg-lock-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: #ECFDF5; color: #059669; font-size: 13px;
 }
 .lg-phone-box { box-shadow: 0 2px 10px rgba(14, 26, 21, 0.05); }
-.lg-cta { padding: 14px 16px; font-size: 15px; border-radius: 13px; margin-top: 10px; }
+.lg-otp-box {
+  background: #F0FAF4 !important;
+  border: 1.5px solid #A7F3D0 !important;
+  border-radius: 14px !important;
+  padding: 14px 12px !important;
+  font-size: 24px !important;
+  font-weight: 900 !important;
+  letter-spacing: 10px !important;
+  color: #0E1A15 !important;
+  margin-bottom: 4px !important;
+}
+.lg-name-box {
+  background: #F0FAF4 !important;
+  border: 1.5px solid #A7F3D0 !important;
+  border-radius: 14px !important;
+  padding: 13px 14px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+.lg-cta {
+  padding: 14px 16px; font-size: 15.5px; font-weight: 800;
+  border-radius: 14px; margin-top: 10px;
+  background: linear-gradient(90deg, #065F33 0%, #043B20 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 18px rgba(4, 59, 32, 0.28);
+}
 .lg-err { color: #DC2626; font-size: 12.5px; font-weight: 700; min-height: 18px; margin-top: 6px; }
 .lg-otp-head {
-  font-size: 13px; color: var(--z-sub); margin-bottom: 10px;
-  display: flex; align-items: center; justify-content: space-between;
+  font-size: 13px; color: #1F2937; margin-bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
 }
+.lg-otp-num { color: #0B3D2E; font-weight: 800; }
 .lg-otp-links {
-  display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
+  display: flex; justify-content: space-around; align-items: center;
+  margin-top: 14px; padding-top: 12px; border-top: 1px solid #F1F5F3;
 }
-.lg-footer { margin-top: auto; padding-top: 22px; text-align: center; }
-.lg-terms { font-size: 11px; color: var(--z-sub); line-height: 1.45; }
+.lg-otp-action {
+  border: none; background: transparent; cursor: pointer;
+  font-size: 12.5px; font-weight: 700; color: #1F2937; padding: 4px 6px;
+}
+.lg-otp-action.lg-wa-text { color: #059669; }
+.lg-otp-sep { width: 1px; height: 18px; background: #D1D5DB; }
+.lg-footer { margin-top: auto; padding-top: 18px; text-align: center; }
+.lg-heart-divider {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+}
+.lg-heart-divider::before, .lg-heart-divider::after {
+  content: ""; flex: 1; height: 1px; background: #DCE5DE;
+}
+.lg-terms { font-size: 11.5px; color: #4B5563; line-height: 1.5; }
+.lg-terms a { color: #047857; font-weight: 700; text-decoration: underline; }
+.lg-powered-pill {
+  display: inline-flex; margin-top: 12px; padding: 7px 18px !important;
+  border-top: none !important; border: 1px solid #DCE5DE;
+  background: #FFFFFF; border-radius: 999px;
+  box-shadow: 0 2px 8px rgba(14, 26, 21, 0.05);
+}
+.lg-bottom-wave {
+  height: 28px; width: 100%;
+  background: linear-gradient(90deg, #043B20 0%, #065F33 50%, #043B20 100%);
+  border-radius: 40% 40% 0 0 / 16px 16px 0 0;
+  margin-top: auto;
+}
 body.dark .lg-shell, body.dark .lg-body { background: #04170F; }
+body.dark .lg-card { background: #09261B; border-color: #143D2E; }
+body.dark .lg-divider, body.dark .lg-otp-head, body.dark .lg-otp-action { color: #E2EAE5; }
+body.dark .lg-powered-pill { background: #09261B; border-color: #143D2E; }
 
 
 /* Install Banner, Time Spotlight & Refer Card */

@@ -25,59 +25,80 @@
     </div>
   </div>
 
-  <!-- Full-Screen Zomato-Style Login Screen (Mandatory before Dashboard) -->
+  <!-- Full-Screen Login Screen (Exact Foodie Baba Design) -->
   <div id="login-gate" class="login-gate">
     <div class="lg-shell">
       <div class="lg-hero">
-        <div class="lg-hero-top" style="min-height:10px;margin-bottom:4px;"></div>
+        <div class="lg-hero-tagline-right">Good Food<br>Good Mood</div>
         <div class="lg-brand-center">
           <div class="lg-logo-ring">
             <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="lg-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
           </div>
-          <h2 class="lg-title">Foodie Baba</h2>
-          <p class="lg-sub">Stanwada, Shivpuri's Pure Veg Cafe & Chai</p>
-          <div class="lg-coins-chip">🪙 Get <strong>25 FREE Foodie Coins</strong> on Login</div>
+          <h2 class="lg-title"><span class="lg-title-white">Foodie</span> <span class="lg-title-gold">Baba</span></h2>
+          <div class="lg-title-underline"></div>
+          <p class="lg-sub">🌿 Stanwada, Shivpuri's Pure Veg Cafe &amp; Chai 🌿</p>
+          <div class="lg-coins-chip">🪙 Get <strong>25 FREE</strong> Foodie Coins on Login</div>
         </div>
+        <svg class="lg-hero-wave" viewBox="0 0 460 34" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0,16 Q115,34 230,14 T460,18 L460,34 L0,34 Z" fill="#FACC15"></path>
+          <path d="M0,22 Q115,38 230,20 T460,24 L460,34 L0,34 Z" fill="#F7F6F1"></path>
+        </svg>
       </div>
 
       <div class="lg-body">
-        <div class="lg-divider"><span>LOG IN OR SIGN UP</span></div>
+        <div class="lg-card">
+          <div class="lg-divider">
+            <span class="lg-lock-badge" aria-hidden="true">🔒</span>
+            <span>LOG IN OR SIGN UP</span>
+          </div>
 
-        <!-- Gate Step 1: Mobile Number -->
-        <div id="gate-step-phone">
-          <div class="z-phone-wrap lg-phone-box">
-            <span class="z-cc">🇮🇳 +91</span>
-            <input id="gate-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter Phone Number" onkeydown="if(event.key==='Enter') gateRequestOtp()" />
+          <!-- Gate Step 1: Mobile Number -->
+          <div id="gate-step-phone">
+            <div class="z-phone-wrap lg-phone-box">
+              <span class="z-cc">🇮🇳 +91</span>
+              <input id="gate-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter Phone Number" onkeydown="if(event.key==='Enter') gateRequestOtp()" />
+            </div>
+            <div id="gate-err" class="lg-err"></div>
+            <button type="button" id="gate-continue-btn" class="z-primary-btn full-btn lg-cta" onclick="gateRequestOtp()">Continue →</button>
           </div>
-          <div id="gate-err" class="lg-err"></div>
-          <button type="button" id="gate-continue-btn" class="z-primary-btn full-btn lg-cta" onclick="gateRequestOtp()">Continue</button>
-        </div>
 
-        <!-- Gate Step 2: 6-Digit OTP -->
-        <div id="gate-step-otp" class="hidden">
-          <div class="lg-otp-head">
-            OTP sent to <strong id="gate-otp-phone"></strong>
-            <button type="button" class="z-link-btn" onclick="gateBackToPhone()">Change</button>
+          <!-- Gate Step 2: 6-Digit OTP (No name field here!) -->
+          <div id="gate-step-otp" class="hidden">
+            <div class="lg-otp-head">
+              <span>💬 OTP sent to</span>
+              <strong id="gate-otp-phone" class="lg-otp-num"></strong>
+              <button type="button" class="z-link-btn" onclick="gateBackToPhone()">Change</button>
+            </div>
+            <div id="gate-demo-otp" class="z-demo-otp hidden"></div>
+            <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input lg-otp-box" onkeydown="if(event.key==='Enter') gateVerifyOtp()" />
+            <div id="gate-otp-err" class="lg-err"></div>
+            <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyOtp()">Verify &amp; Open Menu →</button>
+            <div class="lg-otp-links">
+              <button type="button" id="gate-resend-btn" class="lg-otp-action" onclick="gateRequestOtp()">🔄 Resend OTP</button>
+              <span class="lg-otp-sep"></span>
+              <button type="button" class="lg-otp-action lg-wa-text" onclick="gateWhatsappOtp()">📲 OTP on WhatsApp</button>
+            </div>
           </div>
-          <div id="gate-demo-otp" class="z-demo-otp hidden"></div>
-          <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input" onkeydown="if(event.key==='Enter') gateVerifyOtp()" />
-          <div id="gate-name-wrap">
-            <input id="gate-name-input" type="text" placeholder="Your Name * (Mandatory)" required class="z-modal-input" />
-            <input id="gate-ref-input" type="text" maxlength="12" placeholder="Referral Code (Optional — get +25 coins)" class="z-modal-input" style="text-transform:uppercase" />
-          </div>
-          <div id="gate-otp-err" class="lg-err"></div>
-          <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyOtp()">Verify & Open Menu ✓</button>
-          <div class="lg-otp-links">
-            <button type="button" id="gate-resend-btn" class="z-link-btn" onclick="gateRequestOtp()">Resend OTP</button>
-            <button type="button" class="z-link-btn" style="color:#047857" onclick="gateWhatsappOtp()">📲 OTP on WhatsApp</button>
+
+          <!-- Gate Step 3: Mandatory Name (Shown ONLY AFTER OTP is verified) -->
+          <div id="gate-step-name" class="hidden">
+            <div class="lg-otp-head" style="justify-content:center;color:#047857;font-weight:800;">
+              ✅ OTP Verified! Apna naam darj karein
+            </div>
+            <input id="gate-name-input" type="text" placeholder="Your Name * (Mandatory)" required class="z-modal-input lg-name-box" onkeydown="if(event.key==='Enter') gateSaveName()" />
+            <input id="gate-ref-input" type="text" maxlength="12" placeholder="Referral Code (Optional — get +25 coins)" class="z-modal-input" style="text-transform:uppercase" onkeydown="if(event.key==='Enter') gateSaveName()" />
+            <div id="gate-name-err" class="lg-err"></div>
+            <button type="button" id="gate-name-btn" class="z-primary-btn full-btn lg-cta" onclick="gateSaveName()">Continue to Menu →</button>
           </div>
         </div>
 
         <div class="lg-footer">
-          <p class="lg-terms">By continuing, you agree to Foodie Baba's Terms of Service & Privacy Policy</p>
-          <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
+          <div class="lg-heart-divider"><span>💚</span></div>
+          <p class="lg-terms">By continuing, you agree to Foodie Baba's <a href="./terms.html">Terms of Service</a>, <a href="./privacy.html">Privacy Policy</a> &amp; <a href="./delete-account.html">Data Deletion</a></p>
+          <div class="z-login-powered lg-powered-pill">✨ Powered by <strong>Depioro AI</strong></div>
         </div>
       </div>
+      <div class="lg-bottom-wave"></div>
     </div>
   </div>
 

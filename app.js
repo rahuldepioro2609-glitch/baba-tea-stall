@@ -315,6 +315,26 @@ function setAppUnlocked(unlocked) {
   else showLoginGate();
 }
 
+function needsCustomerName(user) {
+  if (!user || user.is_admin) return false;
+  const nm = String(user.name || "").trim();
+  return !nm || nm === "Foodie Guest";
+}
+
+function showGateNameStep() {
+  const gate = document.getElementById("login-gate");
+  const shell = document.getElementById("app-shell");
+  if (shell) shell.classList.add("hidden");
+  if (!gate) return;
+  gate.classList.remove("hidden", "gate-exit");
+  document.getElementById("gate-step-phone")?.classList.add("hidden");
+  document.getElementById("gate-step-otp")?.classList.add("hidden");
+  document.getElementById("gate-step-name")?.classList.remove("hidden");
+  const ne = document.getElementById("gate-name-err");
+  if (ne) ne.textContent = "";
+  setTimeout(() => document.getElementById("gate-name-input")?.focus(), 60);
+}
+
 function showLoginGate() {
   const gate = document.getElementById("login-gate");
   const shell = document.getElementById("app-shell");
@@ -323,8 +343,11 @@ function showLoginGate() {
   gate.classList.remove("hidden", "gate-exit");
   document.getElementById("gate-err").textContent = "";
   document.getElementById("gate-otp-err").textContent = "";
+  const ne = document.getElementById("gate-name-err");
+  if (ne) ne.textContent = "";
   document.getElementById("gate-step-phone").classList.remove("hidden");
   document.getElementById("gate-step-otp").classList.add("hidden");
+  document.getElementById("gate-step-name")?.classList.add("hidden");
 }
 
 function hideLoginGate() {
@@ -402,7 +425,6 @@ async function gateRequestOtp() {
     pendingOtpPhone = data.phone;
     pendingOtpNeedsName = Boolean(data.needs_name ?? !data.is_existing_user);
     document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
-    document.getElementById("gate-name-wrap").classList.toggle("hidden", !pendingOtpNeedsName);
     const demoBox = document.getElementById("gate-demo-otp");
     if (demoBox) {
       demoBox.innerHTML = "";
@@ -410,6 +432,7 @@ async function gateRequestOtp() {
     }
     document.getElementById("gate-otp-input").value = "";
     document.getElementById("gate-step-phone").classList.add("hidden");
+    document.getElementById("gate-step-name")?.classList.add("hidden");
     document.getElementById("gate-step-otp").classList.remove("hidden");
     startGateResendCountdown();
     showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
@@ -428,7 +451,6 @@ function gateWhatsappOtp() {
 
 async function gateVerifyOtp() {
   const otp = (document.getElementById("gate-otp-input").value || "").replace(/\D/g, "");
-  const name = (document.getElementById("gate-name-input").value || "").trim();
   const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
   const err = document.getElementById("gate-otp-err");
   err.textContent = "";
@@ -436,16 +458,11 @@ async function gateVerifyOtp() {
     err.textContent = "6-digit OTP darj karein";
     return;
   }
-  if (pendingOtpNeedsName && !name) {
-    err.textContent = "Kripya apna naam darj karein";
-    document.getElementById("gate-name-input")?.focus();
-    return;
-  }
   try {
     const res = await fetch("./api/auth/verify-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: pendingOtpPhone, otp, name, referral_code }),
+      body: JSON.stringify({ phone: pendingOtpPhone, otp, referral_code }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -457,6 +474,14 @@ async function gateVerifyOtp() {
     localStorage.setItem(LS_AUTH_TOKEN, authToken);
     prefillUserFields();
     updateAuthUI();
+
+    if (data.needs_name || needsCustomerName(currentUser)) {
+      pendingOtpNeedsName = true;
+      showGateNameStep();
+      showToast("✅ OTP verified! Apna naam darj karein");
+      return;
+    }
+
     setAppUnlocked(true);
     const targetView = isAdminUser() ? "kitchen" : "customer";
     switchView(targetView);
@@ -474,6 +499,41 @@ async function gateVerifyOtp() {
     }
   } catch (_) {
     err.textContent = "Verification failed — dobara try karein";
+  }
+}
+
+async function gateSaveName() {
+  const nameInp = document.getElementById("gate-name-input");
+  const name = (nameInp?.value || "").trim();
+  const err = document.getElementById("gate-name-err");
+  if (err) err.textContent = "";
+  if (!name) {
+    if (err) err.textContent = "Kripya apna naam darj karein";
+    nameInp?.focus();
+    return;
+  }
+  try {
+    const res = await fetch("./api/auth/profile", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (err) err.textContent = data.error || "Name save nahi ho paya";
+      return;
+    }
+    currentUser = data.user;
+    prefillUserFields();
+    updateAuthUI();
+    sessionStorage.removeItem("foodie_baba_ref");
+    setAppUnlocked(true);
+    switchView(isAdminUser() ? "kitchen" : "customer");
+    renderCartModal();
+    renderTracker();
+    showToast(`🎉 Welcome, ${currentUser.name}!`);
+  } catch (_) {
+    if (err) err.textContent = "Server se connect nahi ho paya — dobara try karein";
   }
 }
 
@@ -823,7 +883,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   renderTimeSpotlight();
   initSearchPlaceholderCycle();
   await loadCurrentUser();
-  if (currentUser) {
+  if (currentUser && needsCustomerName(currentUser)) {
+    showGateNameStep();
+  } else if (currentUser) {
     setAppUnlocked(true);
   } else {
     setAppUnlocked(false);
@@ -831,7 +893,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   await loadStore();
   await loadMenu();
   await loadOrders();
-  if (currentUser) {
+  if (currentUser && !needsCustomerName(currentUser)) {
     switchView(isAdminUser() ? "kitchen" : "customer");
   }
   setInterval(loadOrders, 5000);
@@ -1730,22 +1792,22 @@ function printKot(orderId) {
   if (!o) return;
   const w = window.open("", "_blank", "width=340,height=520");
   if (!w) return;
-  const itemsHtml = o.items.map((i) => `<tr><td>${i.qty}× ${i.name}${i.note ? `<br><small>${i.note}</small>` : ""}</td><td align="right">₹${i.price * i.qty}</td></tr>`).join("");
+  const itemsHtml = o.items.map((i) => `<tr><td>${esc(i.qty)}× ${esc(i.name)}${i.note ? `<br><small>${esc(i.note)}</small>` : ""}</td><td align="right">₹${esc(i.price * i.qty)}</td></tr>`).join("");
   w.document.write(`
-    <html><head><title>KOT ${o.order_code}</title>
+    <html><head><title>KOT ${esc(o.order_code)}</title>
     <style>body{font-family:monospace;padding:12px;width:280px}h3{margin:0;text-align:center}hr{border:none;border-top:1px dashed #000}table{width:100%;font-size:13px}</style></head>
     <body>
       <h3>FOODIE BABA</h3>
       <div style="text-align:center;font-size:11px">KITCHEN ORDER TICKET / RECEIPT</div><hr>
-      <div><strong>${o.order_code}</strong> • ${o.order_mode}</div>
-      <div>${o.customer_name} (${o.customer_phone})</div>
-      <div>${o.table_or_address}</div>
-      ${o.cooking_instructions ? `<div><strong>Note:</strong> ${o.cooking_instructions}</div>` : ""}<hr>
+      <div><strong>${esc(o.order_code)}</strong> • ${esc(o.order_mode)}</div>
+      <div>${esc(o.customer_name)} (${esc(o.customer_phone)})</div>
+      <div>${esc(o.table_or_address)}</div>
+      ${o.cooking_instructions ? `<div><strong>Note:</strong> ${esc(o.cooking_instructions)}</div>` : ""}<hr>
       <table>${itemsHtml}</table><hr>
-      <div>Subtotal: ₹${o.subtotal}</div>
-      ${o.discount ? `<div>Discount (${o.coupon_code}): -₹${o.discount}</div>` : ""}
-      ${o.coins_used ? `<div>Foodie Coins: -₹${o.coins_used}</div>` : ""}
-      <div><strong>TOTAL: ₹${o.total}</strong> (${o.payment_method} - ${o.payment_status || "Pending"})</div><hr>
+      <div>Subtotal: ₹${esc(o.subtotal)}</div>
+      ${o.discount ? `<div>Discount (${esc(o.coupon_code)}): -₹${esc(o.discount)}</div>` : ""}
+      ${o.coins_used ? `<div>Foodie Coins: -₹${esc(o.coins_used)}</div>` : ""}
+      <div><strong>TOTAL: ₹${esc(o.total)}</strong> (${esc(o.payment_method)} - ${esc(o.payment_status || "Pending")})</div><hr>
       <div style="text-align:center;font-size:11px">Thank you for ordering at Foodie Baba!</div>
       <script>window.print();</script>
     </body></html>`);
@@ -2070,15 +2132,15 @@ async function loadAnalytics() {
     };
   }
   const topHtml = (a.top_dishes || []).length
-    ? a.top_dishes.map((d) => `<div class="z-bar-row"><span>${d.name}</span><strong>${d.qty} sold • ₹${d.revenue}</strong></div>`).join("")
+    ? a.top_dishes.map((d) => `<div class="z-bar-row"><span>${esc(d.name)}</span><strong>${esc(d.qty)} sold • ₹${esc(d.revenue)}</strong></div>`).join("")
     : `<div class="muted">No dish sales recorded yet.</div>`;
 
   const custHtml = (a.top_customers || []).length
-    ? a.top_customers.map((c) => `<div class="z-bar-row"><span>${c.name} (${c.phone})</span><strong>${c.orders} ord • ₹${c.spent}</strong></div>`).join("")
+    ? a.top_customers.map((c) => `<div class="z-bar-row"><span>${esc(c.name)} (${esc(c.phone)})</span><strong>${esc(c.orders)} ord • ₹${esc(c.spent)}</strong></div>`).join("")
     : `<div class="muted">No repeat customers yet.</div>`;
 
   const revHtml = (a.recent_reviews || []).length
-    ? a.recent_reviews.map((r) => `<div class="z-bar-row"><span>${r.customer_name} • ${"★".repeat(r.rating)}${r.comment ? `<br><small class="muted">${r.comment}</small>` : ""}</span><strong>${r.order_code}</strong></div>`).join("")
+    ? a.recent_reviews.map((r) => `<div class="z-bar-row"><span>${esc(r.customer_name)} • ${"★".repeat(Number(r.rating) || 0)}${r.comment ? `<br><small class="muted">${esc(r.comment)}</small>` : ""}</span><strong>${esc(r.order_code)}</strong></div>`).join("")
     : `<div class="muted">No customer reviews yet.</div>`;
 
   latestAnalyticsData = a;
