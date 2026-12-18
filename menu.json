@@ -8,7 +8,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_18.jpg",
+    "image_url": "./images/dishes/item_1.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -21,7 +21,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_2.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -34,7 +34,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_1.jpg",
+    "image_url": "./images/dishes/item_3.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -47,7 +47,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_4.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -60,7 +60,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_5.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -73,7 +73,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_6.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -86,7 +86,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_7.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -99,7 +99,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_8.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -112,7 +112,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_2.jpg",
+    "image_url": "./images/dishes/item_9.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -125,7 +125,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_10.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -138,7 +138,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_11.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -151,7 +151,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_12.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -164,7 +164,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_13.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -177,7 +177,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_14.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -190,7 +190,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_15.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -203,7 +203,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_3.jpg",
+    "image_url": "./images/dishes/item_16.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -216,7 +216,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_6.jpg",
+    "image_url": "./images/dishes/item_17.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -229,7 +229,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_0.jpg",
+    "image_url": "./images/dishes/item_18.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -242,7 +242,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_1.jpg",
+    "image_url": "./images/dishes/item_19.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -255,7 +255,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_1.jpg",
+    "image_url": "./images/dishes/item_20.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -268,7 +268,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_0.jpg",
+    "image_url": "./images/dishes/item_21.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -281,7 +281,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_0.jpg",
+    "image_url": "./images/dishes/item_22.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -294,7 +294,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_1.jpg",
+    "image_url": "./images/dishes/item_23.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -307,7 +307,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_0.jpg",
+    "image_url": "./images/dishes/item_24.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -320,7 +320,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_4.jpg",
+    "image_url": "./images/dishes/item_25.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -333,7 +333,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_26.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -346,7 +346,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_27.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -359,7 +359,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_4.jpg",
+    "image_url": "./images/dishes/item_28.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -372,7 +372,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_4.jpg",
+    "image_url": "./images/dishes/item_29.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -385,7 +385,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_30.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -398,7 +398,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_31.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -411,7 +411,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_4.jpg",
+    "image_url": "./images/dishes/item_32.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -424,7 +424,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_33.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -437,7 +437,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_4.jpg",
+    "image_url": "./images/dishes/item_34.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -450,7 +450,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_35.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -463,7 +463,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_36.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -476,7 +476,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_8.jpg",
+    "image_url": "./images/dishes/item_37.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -489,7 +489,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_8.jpg",
+    "image_url": "./images/dishes/item_38.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -502,7 +502,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_39.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -515,7 +515,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_6.jpg",
+    "image_url": "./images/dishes/item_40.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -528,7 +528,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_36.jpg",
+    "image_url": "./images/dishes/item_41.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -541,7 +541,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_2.jpg",
+    "image_url": "./images/dishes/item_42.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -554,7 +554,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_3.jpg",
+    "image_url": "./images/dishes/item_43.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -567,7 +567,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_44.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -580,7 +580,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_6.jpg",
+    "image_url": "./images/dishes/item_45.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -593,7 +593,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_3.jpg",
+    "image_url": "./images/dishes/item_46.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -606,7 +606,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_8.jpg",
+    "image_url": "./images/dishes/item_47.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -619,7 +619,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_48.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -632,7 +632,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_49.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -645,7 +645,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_3.jpg",
+    "image_url": "./images/dishes/item_50.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -658,7 +658,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_8.jpg",
+    "image_url": "./images/dishes/item_51.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -671,7 +671,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_52.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -684,7 +684,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_53.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -697,7 +697,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_54.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -710,7 +710,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_55.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -723,7 +723,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_56.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -736,7 +736,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_57.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -749,7 +749,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_58.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -762,7 +762,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_59.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -775,7 +775,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_60.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -788,7 +788,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_61.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -801,7 +801,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_16.jpg",
+    "image_url": "./images/dishes/item_62.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -814,7 +814,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_11.jpg",
+    "image_url": "./images/dishes/item_63.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -827,7 +827,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_11.jpg",
+    "image_url": "./images/dishes/item_64.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -853,7 +853,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_14.jpg",
+    "image_url": "./images/dishes/item_66.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -866,7 +866,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_13.jpg",
+    "image_url": "./images/dishes/item_67.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -879,7 +879,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_13.jpg",
+    "image_url": "./images/dishes/item_68.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -892,7 +892,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_13.jpg",
+    "image_url": "./images/dishes/item_69.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -905,7 +905,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_70.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -918,7 +918,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_14.jpg",
+    "image_url": "./images/dishes/item_71.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -931,7 +931,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_22.jpg",
+    "image_url": "./images/dishes/item_72.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -944,7 +944,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_22.jpg",
+    "image_url": "./images/dishes/item_73.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -957,7 +957,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_74.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -970,7 +970,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_75.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -983,7 +983,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_76.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -996,7 +996,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_77.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1009,7 +1009,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_78.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1022,7 +1022,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_79.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1035,7 +1035,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_80.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1048,7 +1048,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_25.jpg",
+    "image_url": "./images/dishes/item_81.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1061,7 +1061,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_19.jpg",
+    "image_url": "./images/dishes/item_82.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1074,7 +1074,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_19.jpg",
+    "image_url": "./images/dishes/item_83.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1087,7 +1087,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_19.jpg",
+    "image_url": "./images/dishes/item_84.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1100,7 +1100,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_20.jpg",
+    "image_url": "./images/dishes/item_85.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1113,7 +1113,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_20.jpg",
+    "image_url": "./images/dishes/item_86.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1126,7 +1126,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_20.jpg",
+    "image_url": "./images/dishes/item_87.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1139,7 +1139,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_14.jpg",
+    "image_url": "./images/dishes/item_88.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1152,7 +1152,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_13.jpg",
+    "image_url": "./images/dishes/item_89.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1165,7 +1165,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_90.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1178,7 +1178,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_91.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1191,7 +1191,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_92.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1204,7 +1204,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_93.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1217,7 +1217,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_94.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1230,7 +1230,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_21.jpg",
+    "image_url": "./images/dishes/item_95.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1243,7 +1243,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_96.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1256,7 +1256,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_97.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1269,7 +1269,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_98.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1282,7 +1282,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_99.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1295,7 +1295,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_100.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1308,7 +1308,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_101.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1321,7 +1321,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_102.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1334,7 +1334,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_103.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1347,7 +1347,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_24.jpg",
+    "image_url": "./images/dishes/item_104.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1360,7 +1360,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_105.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1386,7 +1386,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_5.jpg",
+    "image_url": "./images/dishes/item_107.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1399,7 +1399,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_108.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1412,7 +1412,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_23.jpg",
+    "image_url": "./images/dishes/item_109.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1425,7 +1425,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_110.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1438,7 +1438,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_111.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1451,7 +1451,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_112.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1464,7 +1464,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_113.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1477,7 +1477,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_114.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1490,7 +1490,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_115.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1503,7 +1503,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_116.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1516,7 +1516,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_117.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1529,7 +1529,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_118.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1542,7 +1542,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_17.jpg",
+    "image_url": "./images/dishes/item_119.jpg",
     "customizable": 1,
     "in_stock": 1
   },
@@ -1555,7 +1555,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_17.jpg",
+    "image_url": "./images/dishes/item_120.jpg",
     "customizable": 1,
     "in_stock": 1
   },
@@ -1568,7 +1568,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_18.jpg",
+    "image_url": "./images/dishes/item_121.jpg",
     "customizable": 1,
     "in_stock": 1
   },
@@ -1581,7 +1581,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_17.jpg",
+    "image_url": "./images/dishes/item_122.jpg",
     "customizable": 1,
     "in_stock": 1
   },
@@ -1594,7 +1594,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_18.jpg",
+    "image_url": "./images/dishes/item_123.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1607,7 +1607,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_124.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1620,7 +1620,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_125.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1633,7 +1633,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_18.jpg",
+    "image_url": "./images/dishes/item_126.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1646,7 +1646,7 @@
     "rating": 4.9,
     "bestseller": 1,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_127.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1659,7 +1659,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_128.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1672,7 +1672,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_45.jpg",
+    "image_url": "./images/dishes/item_129.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1685,7 +1685,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_49.jpg",
+    "image_url": "./images/dishes/item_130.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1698,7 +1698,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/bisleri_bottle.jpg",
+    "image_url": "./images/dishes/item_131.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1711,7 +1711,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_132.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1724,7 +1724,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_133.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1737,7 +1737,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_134.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1763,7 +1763,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_136.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1776,7 +1776,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_137.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1789,7 +1789,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_7.jpg",
+    "image_url": "./images/dishes/item_138.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1802,7 +1802,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_43.jpg",
+    "image_url": "./images/dishes/item_139.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1815,7 +1815,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_44.jpg",
+    "image_url": "./images/dishes/item_140.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1828,7 +1828,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_43.jpg",
+    "image_url": "./images/dishes/item_141.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1841,7 +1841,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_44.jpg",
+    "image_url": "./images/dishes/item_142.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1854,7 +1854,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_45.jpg",
+    "image_url": "./images/dishes/item_143.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1867,7 +1867,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_46.jpg",
+    "image_url": "./images/dishes/item_144.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1880,7 +1880,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_47.jpg",
+    "image_url": "./images/dishes/item_145.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1893,7 +1893,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_48.jpg",
+    "image_url": "./images/dishes/item_146.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1906,7 +1906,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_49.jpg",
+    "image_url": "./images/dishes/item_147.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1919,7 +1919,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_50.jpg",
+    "image_url": "./images/dishes/item_148.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1932,7 +1932,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_53.jpg",
+    "image_url": "./images/dishes/item_149.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1945,7 +1945,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_27.jpg",
+    "image_url": "./images/dishes/item_150.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1958,7 +1958,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_26.jpg",
+    "image_url": "./images/dishes/item_151.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1971,7 +1971,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_28.jpg",
+    "image_url": "./images/dishes/item_152.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1984,7 +1984,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_29.jpg",
+    "image_url": "./images/dishes/item_153.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -1997,7 +1997,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_33.jpg",
+    "image_url": "./images/dishes/item_154.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2010,7 +2010,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_31.jpg",
+    "image_url": "./images/dishes/item_155.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2023,7 +2023,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_32.jpg",
+    "image_url": "./images/dishes/item_156.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2036,7 +2036,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_33.jpg",
+    "image_url": "./images/dishes/item_157.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2049,7 +2049,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_37.jpg",
+    "image_url": "./images/dishes/item_158.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2062,7 +2062,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_34.jpg",
+    "image_url": "./images/dishes/item_159.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2075,7 +2075,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_35.jpg",
+    "image_url": "./images/dishes/item_160.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2088,7 +2088,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_15.jpg",
+    "image_url": "./images/dishes/item_161.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2101,7 +2101,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_40.jpg",
+    "image_url": "./images/dishes/item_162.jpg",
     "customizable": 0,
     "in_stock": 1
   },
@@ -2114,7 +2114,7 @@
     "rating": 4.7,
     "bestseller": 0,
     "veg": 1,
-    "image_url": "./images/dish_39.jpg",
+    "image_url": "./images/dishes/item_163.jpg",
     "customizable": 0,
     "in_stock": 1
   }
