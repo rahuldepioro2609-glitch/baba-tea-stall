@@ -587,36 +587,6 @@
         <button class="close-btn" onclick="closeAuthModal()">✕</button>
       </div>
 
-      <!-- Step 1: Enter Mobile Number -->
-      <div id="auth-step-phone" class="z-opt-card">
-        <div class="z-coins-promo">🪙 Get <strong>25 FREE Foodie Coins</strong> (₹25 value) on your first OTP login!</div>
-        <label class="muted" style="font-weight:700;display:block;margin-bottom:6px;">Enter Mobile Number</label>
-        <div class="z-phone-wrap">
-          <span class="z-cc">+91</span>
-          <input id="auth-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number" onkeydown="if(event.key==='Enter') requestOtp()" />
-        </div>
-        <div id="auth-err" class="muted" style="color:#DC2626;font-weight:700;margin-top:6px;"></div>
-        <button id="send-otp-btn" class="z-primary-btn full-btn" onclick="requestOtp()">Send OTP ▸</button>
-      </div>
-
-      <!-- Step 2: Verify 6-Digit OTP -->
-      <div id="auth-step-otp" class="z-opt-card hidden">
-        <div class="muted" style="margin-bottom:8px;">OTP sent to <strong id="otp-phone-display"></strong> <button type="button" class="z-link-btn" onclick="backToPhoneStep()">Change</button></div>
-        <div id="demo-otp-box" class="z-demo-otp hidden"></div>
-        <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">Enter 6-Digit OTP</label>
-        <input id="auth-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input" onkeydown="if(event.key==='Enter') verifyOtp()" />
-        <div id="auth-name-wrap">
-          <label class="muted" style="font-weight:700;display:block;margin-bottom:4px;">Your Name</label>
-          <input id="auth-name-input" type="text" placeholder="Your Name * (Mandatory)" required class="z-modal-input" />
-        </div>
-        <div id="otp-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:6px;"></div>
-        <button id="verify-otp-btn" class="z-primary-btn full-btn" style="margin-top:0" onclick="verifyOtp()">Verify & Login ✓</button>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;">
-          <button type="button" id="resend-otp-btn" class="z-link-btn" onclick="requestOtp()">Resend OTP</button>
-          <button type="button" class="z-link-btn" style="color:#16A34A" onclick="requestWhatsappOtp()">📲 OTP on WhatsApp</button>
-        </div>
-      </div>
-
       <!-- Logged-in Customer Account View -->
       <div id="auth-profile-view" class="hidden">
         <div class="z-profile-hero">

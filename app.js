@@ -635,145 +635,22 @@ function openAuthModal() {
   }
   const modal = document.getElementById("auth-modal");
   const title = document.getElementById("auth-modal-title");
-  const stepPhone = document.getElementById("auth-step-phone");
-  const stepOtp = document.getElementById("auth-step-otp");
   const profView = document.getElementById("auth-profile-view");
 
-  document.getElementById("auth-err").textContent = "";
-  document.getElementById("otp-err").textContent = "";
-
-  if (currentUser) {
-    title.textContent = "My Profile & Coins";
-    stepPhone.classList.add("hidden");
-    stepOtp.classList.add("hidden");
-    profView.classList.remove("hidden");
-    document.getElementById("prof-avatar").textContent = (currentUser.name || "F")[0].toUpperCase();
-    document.getElementById("prof-name").textContent = currentUser.name || "Foodie Guest";
-    document.getElementById("prof-phone").textContent = currentUser.email ? `+91 ${currentUser.phone} • ${currentUser.email}` : `+91 ${currentUser.phone}`;
-    document.getElementById("prof-coins").textContent = currentUser.coins || 0;
-    document.getElementById("prof-orders-cnt").textContent = currentUser.orders_count || 0;
-    document.getElementById("prof-edit-name").value = currentUser.name || "";
-    document.getElementById("prof-edit-addr").value = currentUser.address || "";
-  } else {
-    title.textContent = "Login with Mobile OTP";
-    profView.classList.add("hidden");
-    stepOtp.classList.add("hidden");
-    stepPhone.classList.remove("hidden");
-  }
+  title.textContent = "My Profile & Coins";
+  profView.classList.remove("hidden");
+  document.getElementById("prof-avatar").textContent = (currentUser.name || "F")[0].toUpperCase();
+  document.getElementById("prof-name").textContent = currentUser.name || "Foodie Guest";
+  document.getElementById("prof-phone").textContent = currentUser.email ? `+91 ${currentUser.phone} • ${currentUser.email}` : `+91 ${currentUser.phone}`;
+  document.getElementById("prof-coins").textContent = currentUser.coins || 0;
+  document.getElementById("prof-orders-cnt").textContent = currentUser.orders_count || 0;
+  document.getElementById("prof-edit-name").value = currentUser.name || "";
+  document.getElementById("prof-edit-addr").value = currentUser.address || "";
   modal.classList.remove("hidden");
 }
 
 function closeAuthModal() {
   document.getElementById("auth-modal").classList.add("hidden");
-}
-
-function backToPhoneStep() {
-  document.getElementById("auth-step-otp").classList.add("hidden");
-  document.getElementById("auth-step-phone").classList.remove("hidden");
-}
-
-function startResendCountdown() {
-  const btn = document.getElementById("resend-otp-btn");
-  if (!btn) return;
-  clearInterval(resendTimer);
-  let left = 20;
-  btn.disabled = true;
-  btn.textContent = `Resend OTP in ${left}s`;
-  resendTimer = setInterval(() => {
-    left -= 1;
-    if (left <= 0) {
-      clearInterval(resendTimer);
-      btn.disabled = false;
-      btn.textContent = "Resend OTP";
-    } else {
-      btn.textContent = `Resend OTP in ${left}s`;
-    }
-  }, 1000);
-}
-
-async function requestOtp() {
-  const inp = document.getElementById("auth-phone-input");
-  const err = document.getElementById("auth-err");
-  const raw = (inp.value || "").replace(/\D/g, "").slice(-10);
-  err.textContent = "";
-  if (raw.length !== 10 || !/^[6-9]/.test(raw)) {
-    err.textContent = "Kripya sahi 10-digit mobile number darj karein";
-    return;
-  }
-  const res = await fetch("./api/auth/send-otp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone: raw }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.sms_sent) {
-    if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
-    const demoBox = document.getElementById("demo-otp-box");
-    if (demoBox) {
-      demoBox.innerHTML = "";
-      demoBox.classList.add("hidden");
-    }
-    err.textContent = data.error || "SMS OTP send nahi ho paya — dobara try karein";
-    return;
-  }
-  pendingOtpPhone = data.phone;
-  pendingOtpNeedsName = Boolean(data.needs_name ?? !data.is_existing_user);
-  document.getElementById("otp-phone-display").textContent = `+91 ${pendingOtpPhone}`;
-  document.getElementById("auth-name-wrap").classList.toggle("hidden", !pendingOtpNeedsName);
-  const demoBox = document.getElementById("demo-otp-box");
-  if (demoBox) {
-    demoBox.innerHTML = "";
-    demoBox.classList.add("hidden");
-  }
-  document.getElementById("auth-otp-input").value = "";
-  document.getElementById("auth-step-phone").classList.add("hidden");
-  document.getElementById("auth-step-otp").classList.remove("hidden");
-  startResendCountdown();
-  showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
-}
-
-function requestWhatsappOtp() {
-  const phone = pendingOtpPhone || (document.getElementById("auth-phone-input")?.value || "").replace(/\D/g, "").slice(-10);
-  const msg = encodeURIComponent(`Hi Foodie Baba! Please verify my login OTP for mobile +91 ${phone || ""}.`);
-  const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
-  window.open(waBase + msg, "_blank");
-  showToast("📲 Opening WhatsApp for OTP...");
-}
-
-async function verifyOtp() {
-  const otp = (document.getElementById("auth-otp-input").value || "").replace(/\D/g, "");
-  const name = (document.getElementById("auth-name-input").value || "").trim();
-  const err = document.getElementById("otp-err");
-  err.textContent = "";
-  if (otp.length !== 6) {
-    err.textContent = "6-digit OTP darj karein";
-    return;
-  }
-  const res = await fetch("./api/auth/verify-otp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone: pendingOtpPhone, otp, name }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    err.textContent = data.error || "OTP verification failed";
-    return;
-  }
-  authToken = data.token;
-  currentUser = data.user;
-  localStorage.setItem(LS_AUTH_TOKEN, authToken);
-  prefillUserFields();
-  updateAuthUI();
-  closeAuthModal();
-  setAppUnlocked(true);
-  switchView(isAdminUser() ? "kitchen" : "customer");
-  renderCartModal();
-  renderTracker();
-  if (isAdminUser()) {
-    showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
-  } else {
-    showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
-  }
 }
 
 async function saveUserProfile() {
@@ -1930,10 +1807,20 @@ async function submitOrderReview() {
 function reorderItems(orderId) {
   const o = orders.find((x) => x.id === orderId);
   if (!o || !o.items) return;
+  let addedCount = 0;
   o.items.forEach((it) => {
     const m = menuItems.find((x) => x.id === it.id && x.in_stock);
-    if (m) { for (let k = 0; k < (it.qty || 1); k++) addToCart(m, it.note || ""); }
+    if (m) {
+      for (let k = 0; k < (it.qty || 1); k++) {
+        addToCart(m, it.note || "");
+        addedCount += 1;
+      }
+    }
   });
+  if (!addedCount) {
+    showToast("⚠️ Is order ke items abhi out of stock hain");
+    return;
+  }
   switchView("customer");
   openCartModal();
 }

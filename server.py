@@ -1452,6 +1452,9 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Galat OTP"}, status=400)
                     return
                 db.execute("UPDATE users SET password_hash = ?, email_verified = 1 WHERE LOWER(email) = ?", (hash_password(new_pw), email))
+                u_reset = db.fetchone("SELECT phone FROM users WHERE LOWER(email) = ?", (email,))
+                if u_reset:
+                    db.execute("DELETE FROM auth_tokens WHERE phone = ?", (u_reset["phone"],))
                 db.execute("DELETE FROM email_otps WHERE email = ?", (email,))
                 db.commit()
                 db.close()
