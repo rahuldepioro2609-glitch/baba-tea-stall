@@ -695,27 +695,74 @@ function switchOwnerTab(tab) {
   if (tab === "store") { syncStoreForm(); loadOwnerCoupons(); }
 }
 
-/* ================= LOCATION PICKER ================= */
-function initArea() {
-  const saved = localStorage.getItem(LS_AREA_KEY);
-  if (saved) {
-    document.getElementById("selected-area").textContent = saved.split(",")[0];
-    document.getElementById("selected-sub").textContent = saved + " • Pure Veg Cafe";
-    const locInp = document.getElementById("cust-loc");
-    if (locInp && !locInp.value) locInp.value = saved;
-  }
+/* ================= LOCATION PICKER & GOOGLE MAP ================= */
+const DEFAULT_CAFE_AREA = "Stanwada, Shivpuri, Madhya Pradesh";
+
+function updateLocationMap(area) {
+  const q = encodeURIComponent(area || DEFAULT_CAFE_AREA);
+  const iframe = document.getElementById("loc-map-iframe");
+  const label = document.getElementById("loc-map-label");
+  const link = document.getElementById("loc-map-open");
+  if (iframe) iframe.src = `https://maps.google.com/maps?q=${q}&t=&z=14&ie=UTF8&iwloc=&output=embed`;
+  if (label) label.textContent = `📍 ${area || DEFAULT_CAFE_AREA}`;
+  if (link) link.href = `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
-function openLocationModal() { document.getElementById("location-modal").classList.remove("hidden"); }
+
+function initArea() {
+  const saved = localStorage.getItem(LS_AREA_KEY) || DEFAULT_CAFE_AREA;
+  const areaEl = document.getElementById("selected-area");
+  const subEl = document.getElementById("selected-sub");
+  if (areaEl) areaEl.textContent = saved.split(",")[0];
+  if (subEl) subEl.textContent = saved + " • Pure Veg Cafe";
+  const locInp = document.getElementById("cust-loc");
+  if (locInp && !locInp.value) locInp.value = saved;
+  const custInp = document.getElementById("custom-area-input");
+  if (custInp) custInp.value = saved;
+  updateLocationMap(saved);
+}
+function openLocationModal() {
+  const saved = localStorage.getItem(LS_AREA_KEY) || DEFAULT_CAFE_AREA;
+  updateLocationMap(saved);
+  document.getElementById("location-modal").classList.remove("hidden");
+}
 function closeLocationModal() { document.getElementById("location-modal").classList.add("hidden"); }
 function pickArea(area) {
   localStorage.setItem(LS_AREA_KEY, area);
   initArea();
-  closeLocationModal();
-  showToast("📍 Location set: " + area.split(",")[0]);
+  const inp = document.getElementById("custom-area-input");
+  if (inp) inp.value = area;
+  updateLocationMap(area);
+  showToast("📍 Location updated on Map: " + area.split(",")[0]);
 }
 function saveCustomArea() {
-  const val = (document.getElementById("custom-area-input").value || "").trim();
-  if (val) pickArea(val);
+  const val = (document.getElementById("custom-area-input").value || "").trim() || DEFAULT_CAFE_AREA;
+  localStorage.setItem(LS_AREA_KEY, val);
+  initArea();
+  updateLocationMap(val);
+  closeLocationModal();
+  showToast("📍 Location saved: " + val.split(",")[0]);
+}
+
+async function editOrderAddress(orderId, currentAddr) {
+  const next = prompt("Apna exact Address / Table No. darj karein:", currentAddr || "");
+  if (next === null) return;
+  const clean = next.trim();
+  if (!clean) { showToast("Address khali nahi ho sakta"); return; }
+  if (apiMode) {
+    const res = await fetch("./api/orders/address", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: orderId, table_or_address: clean }),
+    });
+    if (!res.ok) { showToast("Could not update address"); return; }
+  } else {
+    const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
+    const target = localOrders.find((o) => o.id === orderId);
+    if (target) target.table_or_address = clean;
+    localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(localOrders));
+  }
+  await loadOrders();
+  showToast("📍 Order Address / Table updated!");
 }
 
 /* ================= DARK MODE & TABLE QR AUTO-DETECT ================= */
@@ -1620,6 +1667,7 @@ function renderTracker() {
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
           </div>
+          <button type="button" class="z-order-addr-btn" onclick="editOrderAddress(${o.id}, '${String(o.table_or_address || "").replace(/'/g, "\\'")}')">📍 Add / Edit Address or Table</button>
           <div class="order-foot-actions">
             <button class="z-ghost-btn" style="flex:1" onclick="reorderItems(${o.id})">↻ Reorder</button>
             ${rateBtn}

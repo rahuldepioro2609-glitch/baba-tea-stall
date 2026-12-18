@@ -1333,6 +1333,30 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 self._send_json({"error": str(e)}, status=400)
             return
 
+        if path.endswith("/api/orders/address"):
+            try:
+                data = self._read_json()
+                order_id = int(data["id"])
+                address = str(data.get("table_or_address") or "").strip()[:200]
+                if not address:
+                    self._send_json({"error": "Address / Table required"}, status=400)
+                    return
+                db = get_db()
+                cur = db.execute(
+                    "UPDATE orders SET table_or_address = ?, updated_at = ? WHERE id = ?",
+                    (address, int(time.time()), order_id),
+                )
+                db.commit()
+                updated = cur.rowcount
+                db.close()
+                if not updated:
+                    self._send_json({"error": "Order not found"}, status=404)
+                    return
+                self._send_json({"ok": True, "table_or_address": address})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
         if path.endswith("/api/orders/payment"):
             if not self._require_kitchen_pin():
                 return

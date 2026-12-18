@@ -35,7 +35,7 @@
             <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="lg-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
           </div>
           <h2 class="lg-title">Foodie Baba</h2>
-          <p class="lg-sub">Indore's Pure Veg Chai, Thali & Fast Food</p>
+          <p class="lg-sub">Stanwada, Shivpuri's Pure Veg Cafe & Chai</p>
           <div class="lg-coins-chip">🪙 Get <strong>25 FREE Foodie Coins</strong> on Login</div>
         </div>
       </div>
@@ -97,7 +97,7 @@
         <button class="z-loc-btn" onclick="openLocationModal()">
           <span class="z-pin">📍</span>
           <div class="z-loc-text">
-            <div class="z-loc-title"><span id="selected-area">Indore</span> <span class="z-caret">▾</span></div>
+            <div class="z-loc-title"><span id="selected-area">Stanwada, Shivpuri</span> <span class="z-caret">▾</span></div>
             <div class="z-loc-sub" id="selected-sub">Foodie Baba • Pure Veg Cafe</div>
           </div>
         </button>
@@ -592,14 +592,19 @@
         <button class="close-btn" onclick="closeLocationModal()">✕</button>
       </div>
       <div class="z-loc-chips">
-        <button class="chip" onclick="pickArea('Vijay Nagar, Indore')">Vijay Nagar</button>
-        <button class="chip" onclick="pickArea('Bhawarkua, Indore')">Bhawarkua</button>
-        <button class="chip" onclick="pickArea('Palasia, Indore')">Palasia</button>
-        <button class="chip" onclick="pickArea('Rajwada, Indore')">Rajwada</button>
-        <button class="chip" onclick="pickArea('Rau, Indore')">Rau</button>
-        <button class="chip" onclick="pickArea('Dine-In at Foodie Baba')">At Stall (Dine-In)</button>
+        <button class="chip active" onclick="pickArea('Stanwada, Shivpuri, MP')">Stanwada</button>
+        <button class="chip" onclick="pickArea('Shivpuri Main Market, MP')">Shivpuri Market</button>
+        <button class="chip" onclick="pickArea('Kolaras, Shivpuri, MP')">Kolaras</button>
+        <button class="chip" onclick="pickArea('Dine-In at Foodie Baba, Stanwada')">At Cafe (Dine-In)</button>
       </div>
-      <input id="custom-area-input" type="text" placeholder="Or type your exact locality / landmark..." class="z-modal-input" />
+      <input id="custom-area-input" type="text" placeholder="Or type your exact locality / landmark..." class="z-modal-input" value="Stanwada, Shivpuri, Madhya Pradesh" />
+      <div class="z-map-box">
+        <iframe id="loc-map-iframe" title="Foodie Baba Location Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://maps.google.com/maps?q=Stanwada%2C%20Shivpuri%2C%20Madhya%20Pradesh&t=&z=14&ie=UTF8&iwloc=&output=embed"></iframe>
+        <div class="z-map-foot">
+          <span id="loc-map-label">📍 Stanwada, Shivpuri, MP</span>
+          <a id="loc-map-open" href="https://www.google.com/maps/search/?api=1&query=Stanwada%2C%20Shivpuri%2C%20Madhya%20Pradesh" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+        </div>
+      </div>
       <button class="z-primary-btn full-btn" onclick="saveCustomArea()">Confirm Location</button>
     </div>
   </div>
