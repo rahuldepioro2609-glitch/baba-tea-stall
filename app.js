@@ -48,6 +48,10 @@ let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
 let pendingNewPhoto = "";
 let pendingEditPhoto = "";
 let searchPlaceholderTimer = null;
+let deferredInstallPrompt = null;
+let latestAnalyticsData = null;
+let deferredInstallPrompt = null;
+let latestAnalyticsData = null;
 
 function isAdminUser() {
   return Boolean(currentUser && currentUser.is_admin);
@@ -162,7 +166,98 @@ function renderAccountView() {
   const en = document.getElementById("acc-edit-name");
   if (en) en.value = currentUser.name || "";
   const ea = document.getElementById("acc-edit-addr");
+  const rc = document.getElementById("acc-ref-code");
+  if (rc) rc.textContent = currentUser.referral_code || "FB----";
   if (ea) ea.value = currentUser.address || "";
+}
+
+function copyReferralCode() {
+  const code = (currentUser && currentUser.referral_code) || "";
+  if (!code) return;
+  navigator.clipboard?.writeText(code).catch(() => {});
+  showToast(`📋 Referral code copied: ${code}`);
+}
+
+function shareReferralWhatsapp() {
+  const code = (currentUser && currentUser.referral_code) || "";
+  if (!code) return;
+  const link = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(code)}`;
+  const text = `🍵 Foodie Baba se fresh Pure Veg khana order karo!
+Mera referral code *${code}* use karo aur pehle login par *50 FREE Foodie Coins* pao (25 extra)!
+${link}`;
+  const waBase = "https:" + `//wa.me/?text=`;
+  window.open(waBase + encodeURIComponent(text), "_blank");
+}
+
+function initReferralParam() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = (params.get("ref") || "").trim().toUpperCase();
+    if (!ref) return;
+    sessionStorage.setItem("foodie_baba_ref", ref);
+    const inp = document.getElementById("gate-ref-input");
+    if (inp) inp.value = ref;
+  } catch (_) {}
+}
+
+function renderTimeSpotlight() {
+  const el = document.getElementById("smart-spotlight");
+  if (!el) return;
+  const hour = new Date().getHours();
+  let title, sub, cat, cta;
+  if (hour >= 6 && hour < 11) {
+    title = "☀️ Subah ka Nashta & Chai";
+    sub = "Garam Kulhad Chai, Poha & Paratha ready hain!";
+    cat = "🍳 नाश्ता (Breakfast)";
+    cta = "Breakfast ▸";
+  } else if (hour >= 11 && hour < 16) {
+    title = "🍛 Lunch Special Time";
+    sub = "Fresh Shahi Paneer, Dal Fry, Roti & Combo Deals!";
+    cat = "🔥 Combo Deals";
+    cta = "Combos ▸";
+  } else if (hour >= 16 && hour < 20) {
+    title = "☕ Shaam ki Chai & Snacks";
+    sub = "Masala Maggi, Momos, Chowmein & Cold Drinks!";
+    cat = "🍜 चाइनीज़";
+    cta = "Snacks ▸";
+  } else {
+    title = "🌙 Dinner & Desserts Craving";
+    sub = "Fresh Pure Veg sabzi, Roti & Gulab Jamun order karein!";
+    cat = "🧀 पनीर और स्पेशल सब्जियाँ";
+    cta = "Dinner ▸";
+  }
+  el.innerHTML = `
+    <div>
+      <div class="z-spotlight-title">${title}</div>
+      <div class="z-spotlight-sub">${sub}</div>
+    </div>
+    <button type="button" class="z-spotlight-cta" onclick="jumpToCategory('${cat.replace(/'/g, "\\'")}')">${cta}</button>`;
+  el.classList.remove("hidden");
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  if (sessionStorage.getItem("fb_install_dismissed") !== "1") {
+    document.getElementById("pwa-install-banner")?.classList.remove("hidden");
+  }
+});
+
+async function triggerPwaInstall() {
+  if (!deferredInstallPrompt) {
+    showToast("Browser menu → 'Add to Home Screen' dabaye");
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById("pwa-install-banner")?.classList.add("hidden");
+  if (outcome === "accepted") showToast("🎉 Foodie Baba installed!");
+}
+
+function dismissPwaBanner() {
+  sessionStorage.setItem("fb_install_dismissed", "1");
+  document.getElementById("pwa-install-banner")?.classList.add("hidden");
 }
 
 async function saveAccountProfile() {
@@ -320,6 +415,7 @@ function gateWhatsappOtp() {
 async function gateVerifyOtp() {
   const otp = (document.getElementById("gate-otp-input").value || "").replace(/\D/g, "");
   const name = (document.getElementById("gate-name-input").value || "").trim();
+  const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
   const err = document.getElementById("gate-otp-err");
   err.textContent = "";
   if (otp.length !== 6) {
@@ -330,7 +426,7 @@ async function gateVerifyOtp() {
     const res = await fetch("./api/auth/verify-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: pendingOtpPhone, otp, name }),
+      body: JSON.stringify({ phone: pendingOtpPhone, otp, name, referral_code }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -350,7 +446,12 @@ async function gateVerifyOtp() {
     if (isAdminUser()) {
       showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
     } else {
-      showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+      sessionStorage.removeItem("foodie_baba_ref");
+      if (data.is_new && data.referral_bonus) {
+        showToast(`🎁 Welcome! ${25 + data.referral_bonus} Foodie Coins credited (Referral Bonus)!`);
+      } else {
+        showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+      }
     }
   } catch (_) {
     err.textContent = "Verification failed — dobara try karein";
@@ -659,6 +760,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   initDarkMode();
   initArea();
   initTableQrParam();
+  initReferralParam();
+  renderTimeSpotlight();
   initSearchPlaceholderCycle();
   await loadCurrentUser();
   if (currentUser) {
@@ -1569,6 +1672,7 @@ function renderKitchenOrders() {
             <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">✅ Ready</button>
             <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">🛵 Delivered</button>
             <button class="z-ghost-btn" onclick="togglePaymentStatus(${o.id}, '${pstat === "Paid" ? "Pending" : "Paid"}')">${pstat === "Paid" ? "💰 Paid ✓" : "💵 Mark Paid"}</button>
+            <button class="z-ghost-btn" style="color:#16A34A" onclick="notifyCustomerWhatsapp(${o.id})">📲 Notify</button>
             <button class="z-ghost-btn" onclick="printKot(${o.id})">🖨️ KOT</button>
             <button class="z-ghost-btn" style="color:#DC2626" onclick="setOrderStatus(${o.id}, 'Cancelled')">✕ Cancel</button>
           </div>
@@ -1802,6 +1906,7 @@ async function loadAnalytics() {
     ? a.recent_reviews.map((r) => `<div class="z-bar-row"><span>${r.customer_name} • ${"★".repeat(r.rating)}${r.comment ? `<br><small class="muted">${r.comment}</small>` : ""}</span><strong>${r.order_code}</strong></div>`).join("")
     : `<div class="muted">No customer reviews yet.</div>`;
 
+  latestAnalyticsData = a;
   wrap.innerHTML = `
     <div class="z-stats-grid">
       <div class="stat-card"><div class="stat-val">₹${a.today_revenue}</div><div class="stat-lbl">Today Sales</div></div>
@@ -1827,6 +1932,34 @@ async function loadAnalytics() {
       <div class="z-opt-title">⭐ Recent Reviews</div>
       ${revHtml}
     </div>`;
+}
+
+function notifyCustomerWhatsapp(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o) return;
+  const digits = String(o.customer_phone || "").replace(/\D/g, "").slice(-10);
+  if (digits.length < 10) { showToast("Valid customer phone nahi mila"); return; }
+  const statusMsgs = {
+    Placed: "aapka order receive ho gaya hai aur jald tayar hoga! 🙏",
+    Preparing: "aapka order kitchen mein fresh tayar ho raha hai! 👨‍🍳🔥",
+    Ready: "aapka order READY hai! Jald deliver / pickup ke liye tayar hai! ✅",
+    Delivered: "aapka order deliver ho chuka hai. Thank you for ordering from Foodie Baba! ⭐",
+    Cancelled: "aapka order cancel ho gaya hai. Help ke liye call karein: +91 7440872021.",
+  };
+  const note = statusMsgs[o.status] || `aapka order status: ${o.status}`;
+  const msg = `Hi ${o.customer_name}! Foodie Baba update for *${o.order_code}* (₹${o.total}): ${note}`;
+  const waBase = "https:" + `//wa.me/91${digits}?text=`;
+  window.open(waBase + encodeURIComponent(msg), "_blank");
+}
+
+function sendZReportWhatsapp() {
+  const a = latestAnalyticsData;
+  if (!a) { showToast("Sales data load ho raha hai..."); return; }
+  const todayStr = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const top3 = (a.top_dishes || []).slice(0, 3).map((d, i) => `${i + 1}. ${d.name} (${d.qty}x = ₹${d.revenue})`).join("\n") || "None yet";
+  const msg = `*📊 Foodie Baba — Day-Close Report*\nDate: ${todayStr}\n\nToday Orders: *${a.today_orders}*\nToday Revenue: *₹${a.today_revenue}*\n\nUPI / Paytm: ₹${a.payment_split?.UPI || 0}\nCash: ₹${a.payment_split?.Cash || 0}\nOTP Users: ${a.registered_users || 0}\nRating: ${a.avg_rating || 4.9} ★ (${a.reviews_count || 0} reviews)\n\n*🏆 Top Dishes:*\n${top3}`;
+  const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
+  window.open(waBase + encodeURIComponent(msg), "_blank");
 }
 
 function downloadSalesCsv() {

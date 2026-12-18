@@ -196,6 +196,25 @@ def is_admin_phone(phone):
     return bool(p and p in ADMIN_PHONES)
 
 
+def make_referral_code(phone):
+    import hashlib
+    p = normalize_phone(phone) or re.sub(r"\D", "", str(phone or ""))
+    h = hashlib.sha1(f"fb-ref-{p}".encode("utf-8")).hexdigest()[:3].upper()
+    return f"FB{p[-3:]}{h}"
+
+
+def ensure_user_referral(db, user):
+    if not user:
+        return user
+    code = (user.get("referral_code") or "").strip()
+    if not code:
+        code = make_referral_code(user["phone"])
+        db.execute("UPDATE users SET referral_code = ? WHERE phone = ?", (code, user["phone"]))
+        db.commit()
+        user["referral_code"] = code
+    return user
+
+
 def send_sms_otp(phone10, otp_code):
     if FAST2SMS_API_KEY:
         try:
@@ -301,11 +320,22 @@ def init_db():
             name TEXT NOT NULL DEFAULT '',
             address TEXT NOT NULL DEFAULT '',
             coins INTEGER NOT NULL DEFAULT 25,
+            referral_code TEXT NOT NULL DEFAULT '',
+            referred_by TEXT NOT NULL DEFAULT '',
             created_at BIGINT NOT NULL,
             last_login BIGINT NOT NULL
         )
         """
     )
+    if db.is_pg:
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by TEXT NOT NULL DEFAULT ''")
+    else:
+        u_cols = {r["name"] for r in db.fetchall("PRAGMA table_info(users)")}
+        if "referral_code" not in u_cols:
+            db.execute("ALTER TABLE users ADD COLUMN referral_code TEXT NOT NULL DEFAULT ''")
+        if "referred_by" not in u_cols:
+            db.execute("ALTER TABLE users ADD COLUMN referred_by TEXT NOT NULL DEFAULT ''")
 
     db.execute(
         """
@@ -516,6 +546,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 (f"%{user['phone']}%",),
             )
         )
+        user = ensure_user_referral(db, user)
         user["is_admin"] = is_admin_phone(user["phone"])
         return user
 
@@ -804,6 +835,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 phone = normalize_phone(data.get("phone"))
                 otp = re.sub(r"\D", "", str(data.get("otp") or ""))
                 name_in = str(data.get("name") or "").strip()[:80]
+                ref_in = re.sub(r"[^A-Za-z0-9]", "", str(data.get("referral_code") or "")).upper()[:12]
                 if not phone or len(otp) != 6:
                     self._send_json({"error": "Valid mobile number and 6-digit OTP required"}, status=400)
                     return
@@ -837,14 +869,28 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.execute("DELETE FROM otp_sessions WHERE phone = ?", (phone,))
                 existing = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
                 is_new = False
+                referral_bonus = 0
                 if existing:
                     new_name = name_in or existing["name"]
                     db.execute("UPDATE users SET name = ?, last_login = ? WHERE phone = ?", (new_name, now, phone))
                 else:
                     is_new = True
+                    referred_by = ""
+                    if ref_in:
+                        referrer = db.fetchone(
+                            "SELECT phone, coins FROM users WHERE UPPER(referral_code) = ? AND phone != ?",
+                            (ref_in, phone),
+                        )
+                        if referrer:
+                            referred_by = referrer["phone"]
+                            referral_bonus = 25
+                            db.execute(
+                                "UPDATE users SET coins = coins + 25 WHERE phone = ?",
+                                (referrer["phone"],),
+                            )
                     db.execute(
-                        "INSERT INTO users (phone, name, address, coins, created_at, last_login) VALUES (?, ?, '', 25, ?, ?)",
-                        (phone, name_in or "Foodie Guest", now, now),
+                        "INSERT INTO users (phone, name, address, coins, referral_code, referred_by, created_at, last_login) VALUES (?, ?, '', ?, ?, ?, ?, ?)",
+                        (phone, name_in or "Foodie Guest", 25 + referral_bonus, make_referral_code(phone), referred_by, now, now),
                     )
 
                 token = secrets.token_urlsafe(32)
@@ -860,9 +906,10 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                         (f"%{phone}%",),
                     )
                 )
+                user = ensure_user_referral(db, user)
                 user["is_admin"] = is_admin_phone(phone)
                 db.close()
-                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new})
+                self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new, "referral_bonus": referral_bonus})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return
@@ -881,6 +928,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.execute("UPDATE users SET name = ?, address = ? WHERE phone = ?", (name, address, user["phone"]))
                 db.commit()
                 updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
+                updated = ensure_user_referral(db, updated)
                 updated["orders_count"] = user["orders_count"]
                 updated["is_admin"] = is_admin_phone(user["phone"])
                 db.close()

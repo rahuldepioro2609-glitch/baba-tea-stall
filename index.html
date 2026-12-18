@@ -63,6 +63,7 @@
           <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input" onkeydown="if(event.key==='Enter') gateVerifyOtp()" />
           <div id="gate-name-wrap">
             <input id="gate-name-input" type="text" placeholder="Your Name (e.g. Rahul Dhakad)" class="z-modal-input" />
+            <input id="gate-ref-input" type="text" maxlength="12" placeholder="Referral Code (Optional — get +25 coins)" class="z-modal-input" style="text-transform:uppercase" />
           </div>
           <div id="gate-otp-err" class="lg-err"></div>
           <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyOtp()">Verify & Open Menu ✓</button>
@@ -127,6 +128,24 @@
 
     <!-- MAIN VIEW: DELIVERY / ORDER -->
     <main id="view-customer" class="main-content">
+      <!-- PWA Install Banner (shows automatically when supported) -->
+      <div id="pwa-install-banner" class="z-install-banner hidden">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" style="width:36px;height:36px;border-radius:10px;background:#F1F0EC;object-fit:contain;flex-shrink:0" onerror="this.src='./images/baba-tea-icon-192.png'" />
+          <div style="min-width:0">
+            <div style="font-weight:800;font-size:13px">Install Foodie Baba App</div>
+            <div class="muted" style="font-size:11px">Fast 1-tap ordering from home screen</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0">
+          <button type="button" class="z-install-btn" onclick="triggerPwaInstall()">Install</button>
+          <button type="button" class="z-install-close" onclick="dismissPwaBanner()">✕</button>
+        </div>
+      </div>
+
+      <!-- Smart Time-Based Spotlight -->
+      <div id="smart-spotlight" class="z-spotlight-card hidden"></div>
+
       <!-- Hero Promo Carousel -->
       <section class="z-hero-wrap">
         <div id="hero-carousel" class="z-hero-carousel">
@@ -279,6 +298,19 @@
           <span class="z-acc-meta">Call ▸</span>
         </a>
       </div>
+      <div class="z-refer-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <div>
+            <div class="z-refer-title">🎁 Refer & Earn +25 Coins</div>
+            <div class="z-refer-sub">Dost ko invite karein — login par dono ko 25 Foodie Coins milenge!</div>
+          </div>
+        </div>
+        <div class="z-refer-code-row">
+          <span id="acc-ref-code" class="z-refer-code">FB----</span>
+          <button type="button" class="z-ghost-btn" onclick="copyReferralCode()">📋 Copy</button>
+          <button type="button" class="z-wa-chip" onclick="shareReferralWhatsapp()">📲 Share</button>
+        </div>
+      </div>
       <div class="z-opt-card" style="margin-top:12px;">
         <div class="z-opt-title">Saved Profile & Default Address</div>
         <input id="acc-edit-name" type="text" placeholder="Full Name" class="z-modal-input" />
@@ -367,7 +399,8 @@
         <!-- SUB-TAB 3: SALES, CRM & REVIEWS -->
         <section id="otab-analytics" class="hidden">
           <div id="analytics-wrap" class="z-card-stack"></div>
-          <button class="z-primary-btn full-btn" style="margin-top:12px;" onclick="downloadSalesCsv()">📥 Download Full Sales Report (CSV / Excel)</button>
+          <button class="z-wa-btn full-btn" style="margin-top:12px;" onclick="sendZReportWhatsapp()">📲 Send Day-Close Report on WhatsApp</button>
+          <button class="z-primary-btn full-btn" style="margin-top:8px;" onclick="downloadSalesCsv()">📥 Download Full Sales Report (CSV / Excel)</button>
         </section>
 
         <!-- SUB-TAB 4: STORE SETTINGS & COUPONS -->
