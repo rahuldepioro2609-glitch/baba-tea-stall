@@ -231,7 +231,9 @@ def send_sms_otp(phone10, otp_code):
             )
             with urlopen(req, timeout=8) as resp:
                 if resp.status == 200:
-                    return True, "fast2sms"
+                    body = json.loads(resp.read().decode("utf-8") or "{}")
+                    if body.get("return") is True:
+                        return True, "fast2sms"
         except Exception:
             pass
     if TWOFACTOR_API_KEY:
@@ -239,7 +241,9 @@ def send_sms_otp(phone10, otp_code):
             endpoint = "".join(["https", "://", "2factor.in/API/V1/", TWOFACTOR_API_KEY, "/SMS/", phone10, "/", otp_code, "/OTP1"])
             with urlopen(Request(endpoint, method="GET"), timeout=8) as resp:
                 if resp.status == 200:
-                    return True, "2factor"
+                    body = json.loads(resp.read().decode("utf-8") or "{}")
+                    if str(body.get("Status", "")).lower() == "success":
+                        return True, "2factor"
         except Exception:
             pass
     return False, "demo"
@@ -266,7 +270,10 @@ def send_sms_text(phone10, message):
             method="POST",
         )
         with urlopen(req, timeout=6) as resp:
-            return resp.status == 200
+            if resp.status != 200:
+                return False
+            body = json.loads(resp.read().decode("utf-8") or "{}")
+            return body.get("return") is True
     except Exception:
         return False
 
@@ -1382,11 +1389,13 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
                 db.commit()
                 db.close()
+                oc = ord_row["order_code"]
+                tot = ord_row["total"]
                 sms_map = {
-                    "Approved": f"Foodie Baba: Order {ord_row["order_code"]} APPROVED! Kitchen mein tayar hoga.",
-                    "Ready": f"Foodie Baba: Order {ord_row["order_code"]} READY hai! Counter/Table par le lein.",
-                    "Delivered": f"Foodie Baba: Order {ord_row["order_code"]} (Rs.{ord_row["total"]}) Delivered. Dhanyavaad!",
-                    "Cancelled": f"Foodie Baba: Order {ord_row["order_code"]} cancelled. Help: +91 7440872021",
+                    "Approved": f"Foodie Baba: Order {oc} APPROVED! Kitchen mein tayar hoga.",
+                    "Ready": f"Foodie Baba: Order {oc} READY hai! Counter/Table par le lein.",
+                    "Delivered": f"Foodie Baba: Order {oc} (Rs.{tot}) Delivered. Dhanyavaad!",
+                    "Cancelled": f"Foodie Baba: Order {oc} cancelled. Help: +91 7440872021",
                 }
                 sms_sent = False
                 if status in sms_map:
@@ -1410,7 +1419,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     db.close()
                     self._send_json({"error": "Login required to update address"}, status=401)
                     return
-                order = db.fetchone("SELECT id, customer_phone FROM orders WHERE id = ?", (order_id,))
+                order = db.fetchone("SELECT id, customer_phone, status FROM orders WHERE id = ?", (order_id,))
                 if not order:
                     db.close()
                     self._send_json({"error": "Order not found"}, status=404)
@@ -1419,6 +1428,10 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 if not auth_user.get("is_admin") and order_p10 != auth_user["phone"]:
                     db.close()
                     self._send_json({"error": "You can only edit your own order"}, status=403)
+                    return
+                if not auth_user.get("is_admin") and order.get("status") in ("Delivered", "Served", "Cancelled"):
+                    db.close()
+                    self._send_json({"error": "Cannot change address after order is completed"}, status=400)
                     return
                 db.execute(
                     "UPDATE orders SET table_or_address = ?, updated_at = ? WHERE id = ?",
