@@ -1915,28 +1915,30 @@ function renderTracker() {
       const idx = steps.indexOf(normStatus);
       const itemsText = o.items.map((i) => `${esc(i.qty)}× ${esc(i.name)}`).join(", ");
       const pstat = o.payment_status || "Pending";
-      const rateBtn = o.review
+      const isCancelled = normStatus === "Cancelled";
+      const isActive = !["Delivered", "Cancelled"].includes(normStatus);
+      const rateBtn = isCancelled
+        ? ""
+        : o.review
         ? `<span class="z-ghost-btn" style="flex:1;text-align:center;color:#D97706">★ ${o.review.rating}/5 Rated</span>`
         : `<button class="z-ghost-btn" style="flex:1" onclick="openRateModal(${o.id}, '${o.order_code}')">⭐ Rate</button>`;
       return `
         <div class="order-card">
           <div class="order-top">
             <span class="order-code">${o.order_code} • ${o.order_mode}</span>
-            <span class="status-pill ${o.status}">${o.status}</span>
+            <span class="status-pill ${o.status}">${normStatus}</span>
           </div>
           <div class="muted">${esc(o.customer_name)} • ${esc(o.table_or_address)} • <strong>₹${o.total}</strong> (${o.payment_method}) <span class="pay-badge ${pstat}">${pstat}</span></div>
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
-          ${o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
+          ${!isCancelled && o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
           ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${esc(o.payment_utr)}</div>` : ""}
           ${o.status === "Placed" ? (() => {
             const rem = getOrderAcceptRemaining(o.created_at);
             return `<div class="order-timer-badge customer ${rem <= 60 ? "urgent" : ""}" data-role="customer" data-created-at="${o.created_at}">⏳ Admin verification pending — ${formatMMSS(rem)} left</div>`;
           })() : ""}
           ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${esc(o.cooking_instructions)}</div>` : ""}
-          <div class="stepper">
-            ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
-          </div>
-          <button type="button" class="z-order-addr-btn" onclick="editOrderAddress(${o.id}, '${String(o.table_or_address || "").replace(/'/g, "\\'")}')">📍 Add / Edit Address or Table</button>
+          ${isCancelled ? "" : `<div class="stepper">${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}</div>`}
+          ${isActive ? `<button type="button" class="z-order-addr-btn" onclick="editOrderAddress(${o.id}, '${String(o.table_or_address || "").replace(/'/g, "\\'")}')">📍 Add / Edit Address or Table</button>` : ""}
           <div class="order-foot-actions">
             <button class="z-ghost-btn" style="flex:1" onclick="reorderItems(${o.id})">↻ Reorder</button>
             ${rateBtn}
