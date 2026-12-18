@@ -319,20 +319,6 @@ function needsCustomerName(user) {
   return !nm || nm === "Foodie Guest";
 }
 
-function showGateNameStep() {
-  const gate = document.getElementById("login-gate");
-  const shell = document.getElementById("app-shell");
-  if (shell) shell.classList.add("hidden");
-  if (!gate) return;
-  gate.classList.remove("hidden", "gate-exit");
-  document.getElementById("gate-step-phone")?.classList.add("hidden");
-  document.getElementById("gate-step-otp")?.classList.add("hidden");
-  document.getElementById("gate-step-name")?.classList.remove("hidden");
-  const ne = document.getElementById("gate-name-err");
-  if (ne) ne.textContent = "";
-  setTimeout(() => document.getElementById("gate-name-input")?.focus(), 60);
-}
-
 function showLoginGate() {
   const gate = document.getElementById("login-gate");
   const shell = document.getElementById("app-shell");
@@ -823,7 +809,7 @@ async function logoutUser() {
   lastKnownOrderCount = -1;
   lastOrderStatuses = {};
   lastConfirmedOrder = null;
-  ["cust-name", "cust-phone", "cust-loc", "cust-notes", "tracker-phone-filter", "gate-otp-input", "gate-name-input", "gate-ref-input"].forEach((id) => {
+  ["cust-name", "cust-phone", "cust-loc", "cust-notes", "tracker-phone-filter", "gate-otp-input", "gate-ref-input", "gate-login-password", "gate-signup-password", "gate-reset-otp", "gate-reset-password"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
@@ -986,17 +972,11 @@ window.addEventListener("DOMContentLoaded", async () => {
   renderTimeSpotlight();
   initSearchPlaceholderCycle();
   await loadCurrentUser();
-  if (currentUser && needsCustomerName(currentUser)) {
-    showGateNameStep();
-  } else if (currentUser) {
-    setAppUnlocked(true);
-  } else {
-    setAppUnlocked(false);
-  }
+  setAppUnlocked(Boolean(currentUser));
   await loadStore();
   await loadMenu();
   await loadOrders();
-  if (currentUser && !needsCustomerName(currentUser)) {
+  if (currentUser) {
     switchView(isAdminUser() ? "kitchen" : "customer");
   }
   setInterval(loadOrders, 5000);
@@ -2290,6 +2270,12 @@ async function setOrderStatus(id, status) {
       body: JSON.stringify({ id, status }),
     });
     if (res.status === 401) { lockKitchen(); return; }
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      await loadOrders();
+      showToast(`⚠️ ${errData.error || "Order status update fail hua"}`);
+      return;
+    }
   } else {
     const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || "[]");
     const target = localOrders.find((o) => o.id === id);

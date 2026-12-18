@@ -497,7 +497,9 @@ def send_sms_otp(phone10, otp_code):
 
 
 def send_sms_text(phone10, message):
-    """Send transactional/order-update SMS via Fast2SMS if key is configured."""
+    """Send transactional/order-update SMS via Fast2SMS only when ENABLE_ORDER_SMS=1."""
+    if os.environ.get("ENABLE_ORDER_SMS", "").strip() != "1":
+        return False
     phone10 = normalize_phone(phone10)
     if not phone10 or not FAST2SMS_API_KEY:
         return False
