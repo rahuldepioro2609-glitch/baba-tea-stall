@@ -1310,3 +1310,40 @@ body.dark .z-bill-savings {
   opacity: 0.72;
 }
 body.dark .lg-otp-num { color: #ECFDF5; word-break: break-all; }
+
+/* 5-Min Admin Order Verification Countdown */
+.order-timer-badge {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+  font-size: 12px;
+  font-weight: 800;
+}
+.order-timer-badge.customer {
+  background: #ECFDF5;
+  color: #065F46;
+  border-color: #6EE7B7;
+}
+.order-timer-badge.urgent {
+  background: #FEE2E2;
+  color: #B91C1C;
+  border-color: #FCA5A5;
+}
+body.dark .order-timer-badge {
+  background: rgba(245, 158, 11, 0.16);
+  color: #FCD34D;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+body.dark .order-timer-badge.customer {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6EE7B7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+body.dark .order-timer-badge.urgent {
+  background: rgba(239, 68, 68, 0.2);
+  color: #FCA5A5;
+  border-color: rgba(239, 68, 68, 0.45);
+}

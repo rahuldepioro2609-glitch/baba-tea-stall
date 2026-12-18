@@ -8,6 +8,7 @@ import re
 import secrets
 import smtplib
 import sqlite3
+import threading
 import time
 from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
@@ -47,6 +48,7 @@ EMAIL_FROM = os.environ.get("EMAIL_FROM", SMTP_FROM or SMTP_USER).strip()
 FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "").strip()
 TWOFACTOR_API_KEY = os.environ.get("TWOFACTOR_API_KEY", "").strip()
 IST = timezone(timedelta(hours=5, minutes=30))
+ORDER_ACCEPT_LIMIT_SECONDS = 300  # 5 minutes for admin to verify/accept
 
 USE_PG = bool(DATABASE_URL and HAS_PG)
 
@@ -392,6 +394,36 @@ def ensure_user_referral(db, user):
     return user
 
 
+def auto_cancel_expired_orders(db):
+    """Auto-cancel any 'Placed' order not verified/accepted by admin within 5 minutes."""
+    now = int(time.time())
+    cutoff = now - ORDER_ACCEPT_LIMIT_SECONDS
+    expired = db.fetchall(
+        "SELECT id, customer_phone, coins_used, coins_earned, cooking_instructions FROM orders WHERE status = 'Placed' AND created_at <= ?",
+        (cutoff,),
+    )
+    if not expired:
+        return 0
+    note_tag = "Auto-cancelled: Admin did not verify within 5 mins"
+    for row in expired:
+        old_note = (row.get("cooking_instructions") or "").strip()
+        new_note = old_note if note_tag in old_note else (f"{old_note} | {note_tag}" if old_note else note_tag)
+        db.execute(
+            "UPDATE orders SET status = 'Cancelled', cooking_instructions = ?, updated_at = ? WHERE id = ? AND status = 'Placed'",
+            (new_note[:240], now, row["id"]),
+        )
+        c_phone = normalize_phone(row.get("customer_phone"))
+        c_used = int(row.get("coins_used") or 0)
+        c_earned = int(row.get("coins_earned") or 0)
+        if c_phone and (c_used > 0 or c_earned > 0):
+            u_row = db.fetchone("SELECT coins FROM users WHERE phone = ?", (c_phone,))
+            if u_row:
+                new_coins = max(0, int(u_row.get("coins") or 0) + c_used - c_earned)
+                db.execute("UPDATE users SET coins = ? WHERE phone = ?", (new_coins, c_phone))
+    db.commit()
+    return len(expired)
+
+
 def _fast2sms_post(payload_dict):
     endpoint = "".join(["https", "://", "www.fast2sms.com/dev/bulkV2"])
     payload = json.dumps(payload_dict).encode("utf-8")
@@ -599,6 +631,11 @@ def init_db():
             db.execute("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
         if "email_verified" not in u_cols:
             db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+
+    try:
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_unique_email ON users (LOWER(email)) WHERE email != ''")
+    except Exception:
+        pass
 
     db.execute(
         """
@@ -970,6 +1007,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         if path.endswith("/api/orders"):
             phone = (qs.get("phone", [""])[0] or "").strip()
             db = get_db()
+            auto_cancel_expired_orders(db)
             auth_user = self._get_current_user(db, qs)
             is_admin = bool(auth_user and auth_user.get("is_admin"))
             if is_admin:
@@ -1008,6 +1046,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
             if not self._require_kitchen_pin(qs):
                 return
             db = get_db()
+            auto_cancel_expired_orders(db)
             rows = db.fetchall("SELECT * FROM orders ORDER BY id DESC")
             users_cnt = int(db.scalar("SELECT COUNT(*) FROM users"))
             recent_reviews = db.fetchall("SELECT * FROM reviews ORDER BY id DESC LIMIT 5")
@@ -1114,15 +1153,26 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 now = int(time.time())
                 db = get_db()
                 by_email = db.fetchone("SELECT * FROM users WHERE LOWER(email) = ?", (email,))
-                if by_email and int(by_email.get("email_verified") or 0) == 1:
-                    db.close()
-                    self._send_json({"error": "Yeh email pehle se registered hai. Log In karein."}, status=409)
-                    return
+                if by_email:
+                    if int(by_email.get("email_verified") or 0) == 1:
+                        db.close()
+                        self._send_json({"error": "Is email se account pehle se bana hai. Log In karein."}, status=409)
+                        return
+                    if by_email.get("phone") != phone:
+                        db.close()
+                        self._send_json({"error": "Yeh email kisi aur mobile number se registered hai."}, status=409)
+                        return
                 by_phone = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
-                if by_phone and int(by_phone.get("email_verified") or 0) == 1 and (by_phone.get("email") or "").lower() != email:
-                    db.close()
-                    self._send_json({"error": "Yeh mobile number kisi aur account se juda hai."}, status=409)
-                    return
+                if by_phone:
+                    if int(by_phone.get("email_verified") or 0) == 1:
+                        db.close()
+                        self._send_json({"error": "Is mobile number se account pehle se bana hai. Apne registered email se Log In karein."}, status=409)
+                        return
+                    existing_em = (by_phone.get("email") or "").strip().lower()
+                    if existing_em and existing_em != email:
+                        db.close()
+                        self._send_json({"error": "Is mobile number se pehle se ek account bana hai."}, status=409)
+                        return
                 otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ?", (email,))
                 if otp_row and now - int(otp_row.get("last_sent") or 0) < 30:
                     wait_s = 30 - (now - int(otp_row.get("last_sent") or 0))
@@ -2000,12 +2050,17 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     self._send_json({"error": "Invalid status"}, status=400)
                     return
                 db = get_db()
+                auto_cancel_expired_orders(db)
                 ord_row = db.fetchone("SELECT id, order_code, customer_name, customer_phone, total, status, coins_used, coins_earned FROM orders WHERE id = ?", (order_id,))
                 if not ord_row:
                     db.close()
                     self._send_json({"error": "Order not found"}, status=404)
                     return
                 prev_status = ord_row.get("status") or ""
+                if prev_status == "Cancelled" and status != "Cancelled":
+                    db.close()
+                    self._send_json({"error": "Yeh order cancel ho chuka hai (5 min verify limit expire ho gayi thi)."}, status=400)
+                    return
                 db.execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?", (status, int(time.time()), order_id))
                 if status == "Cancelled" and prev_status != "Cancelled":
                     c_phone = normalize_phone(ord_row.get("customer_phone"))
@@ -2099,8 +2154,23 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         self._send_json({"error": "Not found"}, status=404)
 
 
+def _start_expired_order_sweeper():
+    def _loop():
+        while True:
+            time.sleep(30)
+            try:
+                db = get_db()
+                auto_cancel_expired_orders(db)
+                db.close()
+            except Exception:
+                pass
+    t = threading.Thread(target=_loop, daemon=True)
+    t.start()
+
+
 if __name__ == "__main__":
     init_db()
+    _start_expired_order_sweeper()
     port = int(os.environ.get("PORT", "5050"))
     server = ThreadingHTTPServer(("0.0.0.0", port), FoodieBabaHandler)
     print(f"Foodie Baba Order App running on port {port} (DB: {'postgres' if USE_PG else 'sqlite'})")

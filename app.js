@@ -1986,6 +1986,52 @@ function printKot(orderId) {
   w.document.close();
 }
 
+const ORDER_ACCEPT_LIMIT_SEC = 300;
+let _orderCountdownInterval = null;
+let _orderExpiryRefreshLock = false;
+
+function getOrderAcceptRemaining(createdAt) {
+  const created = Number(createdAt || 0);
+  if (!created) return 0;
+  return Math.max(0, ORDER_ACCEPT_LIMIT_SEC - (Math.floor(Date.now() / 1000) - created));
+}
+
+function formatMMSS(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function ensureOrderCountdownTicker() {
+  if (_orderCountdownInterval) return;
+  _orderCountdownInterval = setInterval(() => {
+    const badges = document.querySelectorAll(".order-timer-badge[data-created-at]");
+    if (!badges.length) return;
+    let anyExpired = false;
+    badges.forEach((el) => {
+      const rem = getOrderAcceptRemaining(el.getAttribute("data-created-at"));
+      const isAdminBadge = el.getAttribute("data-role") === "admin";
+      if (rem <= 0) {
+        el.textContent = "⏱️ 5 min limit khatam — Auto-cancelling...";
+        el.classList.add("urgent");
+        anyExpired = true;
+      } else {
+        el.textContent = isAdminBadge
+          ? `⏳ ${formatMMSS(rem)} me Verify/Approve karein (warna auto-cancel)`
+          : `⏳ Admin verification pending — ${formatMMSS(rem)} left`;
+        el.classList.toggle("urgent", rem <= 60);
+      }
+    });
+    if (anyExpired && !_orderExpiryRefreshLock) {
+      _orderExpiryRefreshLock = true;
+      loadOrders().finally(() => {
+        setTimeout(() => { _orderExpiryRefreshLock = false; }, 4000);
+      });
+    }
+  }, 1000);
+}
+
 function renderTracker() {
   const wrap = document.getElementById("tracker-list");
   const phoneFilter = (document.getElementById("tracker-phone-filter")?.value || "").trim();
@@ -1994,6 +2040,7 @@ function renderTracker() {
     wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Menu टैब से आइटम चुनें!</div>`;
     return;
   }
+  ensureOrderCountdownTicker();
   const steps = ["Placed", "Approved", "Preparing", "Ready", "Delivered"];
   wrap.innerHTML = list
     .map((o) => {
@@ -2014,6 +2061,10 @@ function renderTracker() {
           <div style="font-size:12.5px;margin-top:6px">${itemsText}</div>
           ${o.coins_earned ? `<div style="font-size:11.5px;color:#D97706;font-weight:700;margin-top:3px">🪙 +${o.coins_earned} Foodie Coins earned</div>` : ""}
           ${o.payment_utr ? `<div style="font-size:11.5px;color:#047857;font-weight:700;margin-top:3px">🏦 UPI Ref/UTR: ${esc(o.payment_utr)}</div>` : ""}
+          ${o.status === "Placed" ? (() => {
+            const rem = getOrderAcceptRemaining(o.created_at);
+            return `<div class="order-timer-badge customer ${rem <= 60 ? "urgent" : ""}" data-role="customer" data-created-at="${o.created_at}">⏳ Admin verification pending — ${formatMMSS(rem)} left</div>`;
+          })() : ""}
           ${o.cooking_instructions ? `<div class="muted" style="margin-top:4px">📝 ${esc(o.cooking_instructions)}</div>` : ""}
           <div class="stepper">
             ${steps.map((s, i) => `<div class="step ${i <= idx ? "done" : ""}">${s}</div>`).join("")}
@@ -2060,6 +2111,7 @@ function renderKitchenOrders() {
     wrap.innerHTML = `<div class="order-card muted">इस फ़िल्टर में कोई ऑर्डर नहीं है।</div>`;
     return;
   }
+  ensureOrderCountdownTicker();
   wrap.innerHTML = list
     .map((o) => {
       const itemsText = o.items.map((i) => `${i.qty}× ${esc(i.name)}${i.note ? ` (${esc(i.note)})` : ""}`).join("<br>");
@@ -2073,6 +2125,10 @@ function renderKitchenOrders() {
           </div>
           <div class="muted">${esc(o.order_mode)} • ${esc(o.customer_phone)} • ${esc(o.table_or_address)} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
           ${o.payment_utr ? `<div style="font-size:12px;color:#047857;font-weight:800;margin-top:4px">🏦 UPI UTR/Ref: ${esc(o.payment_utr)}</div>` : ""}
+          ${o.status === "Placed" ? (() => {
+            const rem = getOrderAcceptRemaining(o.created_at);
+            return `<div class="order-timer-badge ${rem <= 60 ? "urgent" : ""}" data-role="admin" data-created-at="${o.created_at}">⏳ ${formatMMSS(rem)} me Verify/Approve karein (warna auto-cancel)</div>`;
+          })() : ""}
           ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${esc(o.cooking_instructions)}</div>` : ""}
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
