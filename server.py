@@ -559,11 +559,6 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         return user
 
     def _has_valid_pin(self, query_params=None):
-        pin = (self.headers.get("X-Kitchen-Pin") or "").strip()
-        if not pin and query_params and "pin" in query_params:
-            pin = (query_params["pin"][0] or "").strip()
-        if pin and pin == KITCHEN_PIN:
-            return True
         token = self._get_auth_token(query_params)
         if token:
             db = get_db()
@@ -686,13 +681,26 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         if path.endswith("/api/orders"):
             phone = (qs.get("phone", [""])[0] or "").strip()
             db = get_db()
-            if phone:
-                rows = db.fetchall(
-                    "SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC LIMIT 50",
-                    (f"%{phone}%",),
-                )
+            auth_user = self._get_current_user(db, qs)
+            is_admin = bool(auth_user and auth_user.get("is_admin"))
+            if is_admin:
+                if phone:
+                    p10 = re.sub(r"\D", "", phone)[-10:]
+                    rows = db.fetchall(
+                        "SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC LIMIT 100",
+                        (f"%{p10 or phone}%",),
+                    )
+                else:
+                    rows = db.fetchall("SELECT * FROM orders ORDER BY id DESC LIMIT 100")
             else:
-                rows = db.fetchall("SELECT * FROM orders ORDER BY id DESC LIMIT 60")
+                target_phone = (auth_user["phone"] if auth_user else "") or re.sub(r"\D", "", phone)[-10:]
+                if target_phone:
+                    rows = db.fetchall(
+                        "SELECT * FROM orders WHERE customer_phone LIKE ? ORDER BY id DESC LIMIT 50",
+                        (f"%{target_phone}%",),
+                    )
+                else:
+                    rows = []
             reviewed_map = {
                 r["order_id"]: {"rating": r["rating"], "comment": r["comment"]}
                 for r in db.fetchall("SELECT order_id, rating, comment FROM reviews")
@@ -739,7 +747,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 if int(r["created_at"]) >= start_of_day:
                     today_orders += 1
                     today_rev += int(r["total"])
-                if r["status"] in ("Placed", "Preparing"):
+                if r["status"] in ("Placed", "Approved", "Preparing"):
                     active_queue += 1
                 pm = r["payment_method"]
                 payment_split[pm] = payment_split.get(pm, 0) + int(r["total"])
@@ -987,15 +995,13 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
             return
 
         if path.endswith("/api/kitchen/verify"):
-            try:
-                data = self._read_json()
-                pin = str(data.get("pin") or "").strip()
-                if pin == KITCHEN_PIN:
-                    self._send_json({"ok": True})
-                else:
-                    self._send_json({"error": "Incorrect PIN"}, status=401)
-            except Exception as e:
-                self._send_json({"error": str(e)}, status=400)
+            db = get_db()
+            user = self._get_current_user(db)
+            db.close()
+            if user and user.get("is_admin"):
+                self._send_json({"ok": True})
+            else:
+                self._send_json({"error": "Admin mobile OTP login required"}, status=403)
             return
 
         if path.endswith("/api/store"):
@@ -1327,7 +1333,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 data = self._read_json()
                 order_id = int(data["id"])
                 status = data["status"]
-                if status not in ("Placed", "Preparing", "Ready", "Delivered", "Cancelled"):
+                if status not in ("Placed", "Approved", "Preparing", "Ready", "Served", "Delivered", "Cancelled"):
                     self._send_json({"error": "Invalid status"}, status=400)
                     return
                 db = get_db()

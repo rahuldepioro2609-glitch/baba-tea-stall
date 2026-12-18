@@ -332,7 +332,14 @@
 
     <!-- ADMIN / PARTNER DASHBOARD (Only opens when logged in with Admin Mobile Number) -->
     <main id="view-kitchen" class="main-content hidden">
-      <div id="kitchen-lock-box" class="hidden"></div>
+      <div id="kitchen-lock-box" class="hidden">
+        <div class="order-card" style="text-align:center;padding:28px 18px;margin-top:24px;">
+          <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-owner-logo-badge" onerror="this.src='./images/baba-tea-icon-192.png'" />
+          <h3 style="font-weight:900;margin-bottom:6px;">Admin Access Only</h3>
+          <p class="muted" style="line-height:1.45;">Ye Admin Dashboard sirf authorized Admin mobile number OTP login se hi khulta hai.</p>
+          <button type="button" class="z-primary-btn full-btn" style="margin-top:14px;" onclick="logoutUser()">Switch to Admin Login</button>
+        </div>
+      </div>
 
       <div id="kitchen-content">
         <div class="z-page-head">
@@ -358,10 +365,13 @@
         <!-- SUB-TAB 1: LIVE ORDERS QUEUE -->
         <section id="otab-orders">
           <div class="z-stats-grid" id="kitchen-stats"></div>
-          <div class="z-filter-row-sm">
-            <button class="z-filter-chip active" id="kfilt-active" onclick="setKitchenOrderFilter('active')">Active Queue</button>
-            <button class="z-filter-chip" id="kfilt-all" onclick="setKitchenOrderFilter('all')">All Orders</button>
-            <button class="z-ghost-btn" style="margin-left:auto" onclick="loadOrders()">↻ Refresh</button>
+          <div class="z-filter-row-sm" style="overflow-x:auto;scrollbar-width:none;">
+            <button class="z-filter-chip active" id="kfilt-active" onclick="setKitchenOrderFilter('active')">Active</button>
+            <button class="z-filter-chip" id="kfilt-Placed" onclick="setKitchenOrderFilter('Placed')">New</button>
+            <button class="z-filter-chip" id="kfilt-Approved" onclick="setKitchenOrderFilter('Approved')">Approved</button>
+            <button class="z-filter-chip" id="kfilt-Ready" onclick="setKitchenOrderFilter('Ready')">Ready</button>
+            <button class="z-filter-chip" id="kfilt-all" onclick="setKitchenOrderFilter('all')">All</button>
+            <button class="z-ghost-btn" style="margin-left:auto;flex-shrink:0;" onclick="loadOrders()">↻</button>
           </div>
           <div id="kitchen-orders" class="z-card-stack"></div>
         </section>

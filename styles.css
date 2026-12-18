@@ -529,8 +529,15 @@ body {
 .order-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .order-code { font-weight: 800; font-size: 14.5px; }
 .status-pill { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; background: #FEF3C7; color: #B45309; }
-.status-pill.Ready, .status-pill.Delivered { background: #DCFCE7; color: #047857; }
-.stepper { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 10px; }
+.status-pill.Approved { background: #DBEAFE; color: #1D4ED8; }
+.status-pill.Preparing { background: #FFEDD5; color: #C2410C; }
+.status-pill.Ready, .status-pill.Served, .status-pill.Delivered { background: #DCFCE7; color: #047857; }
+.status-pill.Cancelled { background: #FEE2E2; color: #B91C1C; }
+.stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-top: 10px; }
+.kbtn-approve { background: #2563EB !important; color: #fff !important; border-color: #2563EB !important; }
+.kbtn-ready { background: #059669 !important; color: #fff !important; border-color: #059669 !important; }
+.kbtn-served { background: #0B3D2E !important; color: #6EE7B7 !important; border-color: #0B3D2E !important; }
+.kbtn-cancel { background: #FEF2F2 !important; color: #DC2626 !important; border-color: #FCA5A5 !important; }
 .step { text-align: center; font-size: 10.5px; padding: 6px 2px; border-radius: 7px; background: var(--z-paper-200); color: var(--z-sub); font-weight: 700; }
 .step.done { background: #DCFCE7; color: #047857; }
 .order-foot-actions { display: flex; gap: 8px; margin-top: 11px; padding-top: 10px; border-top: 1px dashed var(--z-border); }

@@ -43,7 +43,7 @@ const SS_KITCHEN_PIN = "foodie_baba_kitchen_pin";
 
 let authToken = localStorage.getItem(LS_AUTH_TOKEN) || "";
 let currentUser = null;
-let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
+let kitchenPin = "";
 let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
 let pendingNewPhoto = "";
 let pendingEditPhoto = "";
@@ -61,7 +61,6 @@ function adminHeaders(withJson = true) {
   const h = {};
   if (withJson) h["Content-Type"] = "application/json";
   if (authToken) h.Authorization = `Bearer ${authToken}`;
-  if (kitchenPin) h["X-Kitchen-Pin"] = kitchenPin;
   return h;
 }
 
@@ -636,9 +635,9 @@ async function logoutUser() {
   showToast("Logged out");
 }
 
-/* ================= OWNER PIN LOCK ================= */
+/* ================= ADMIN ACCESS LOCK ================= */
 function updateKitchenLockUI() {
-  const locked = !(isAdminUser() || Boolean(kitchenPin));
+  const locked = !isAdminUser();
   const lockBox = document.getElementById("kitchen-lock-box");
   const content = document.getElementById("kitchen-content");
   if (lockBox && content) {
@@ -653,27 +652,10 @@ function updateKitchenLockUI() {
 }
 
 async function unlockKitchen() {
-  const inp = document.getElementById("kitchen-pin-input");
-  const err = document.getElementById("kitchen-pin-err");
-  const pin = (inp.value || "").trim();
-  err.textContent = "";
-  if (!pin) { err.textContent = "Please enter PIN"; return; }
-  if (apiMode) {
-    const res = await fetch("./api/kitchen/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin }),
-    });
-    if (!res.ok) { err.textContent = "Galat PIN — dobara try karein"; return; }
-  } else if (pin !== "1234") {
-    err.textContent = "Galat PIN (default: 1234)";
-    return;
+  if (!isAdminUser()) {
+    showToast("🔒 Sirf Admin mobile number OTP login se access milega");
   }
-  kitchenPin = pin;
-  sessionStorage.setItem(SS_KITCHEN_PIN, pin);
-  inp.value = "";
   updateKitchenLockUI();
-  showToast("🔓 Owner Dashboard Unlocked");
 }
 
 function lockKitchen() {
@@ -945,11 +927,12 @@ async function loadMenu() {
 async function loadOrders() {
   if (apiMode) {
     try {
-      const res = await fetch("./api/orders");
+      const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+      const res = await fetch("./api/orders", { headers });
       if (res.ok) {
         const data = await res.json();
         const incoming = data.orders || [];
-        if (lastKnownOrderCount >= 0 && incoming.length > lastKnownOrderCount && (isAdminUser() || kitchenPin)) {
+        if (lastKnownOrderCount >= 0 && incoming.length > lastKnownOrderCount && isAdminUser()) {
           playNewOrderBeep();
           showToast("🔔 New Order Received!");
         }
@@ -1747,10 +1730,11 @@ function renderTracker() {
     wrap.innerHTML = `<div class="order-card muted">कोई ऑर्डर नहीं मिला। Menu टैब से आइटम चुनें!</div>`;
     return;
   }
-  const steps = ["Placed", "Preparing", "Ready", "Delivered"];
+  const steps = ["Placed", "Approved", "Preparing", "Ready", "Served"];
   wrap.innerHTML = list
     .map((o) => {
-      const idx = steps.indexOf(o.status);
+      const normStatus = o.status === "Delivered" ? "Served" : o.status;
+      const idx = steps.indexOf(normStatus);
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}`).join(", ");
       const pstat = o.payment_status || "Pending";
       const rateBtn = o.review
@@ -1783,49 +1767,59 @@ function renderTracker() {
 
 function setKitchenOrderFilter(f) {
   kitchenOrderFilter = f;
-  document.getElementById("kfilt-active").classList.toggle("active", f === "active");
-  document.getElementById("kfilt-all").classList.toggle("active", f === "all");
+  ["active", "Placed", "Approved", "Ready", "all"].forEach((key) => {
+    const el = document.getElementById(`kfilt-${key}`);
+    if (el) el.classList.toggle("active", f === key);
+  });
   renderKitchenOrders();
 }
 
 function renderKitchenOrders() {
   const stats = document.getElementById("kitchen-stats");
   const validOrders = orders.filter((o) => o.status !== "Cancelled");
-  const activeOrders = orders.filter((o) => o.status === "Placed" || o.status === "Preparing").length;
+  const activeOrders = orders.filter((o) => ["Placed", "Approved", "Preparing"].includes(o.status)).length;
   const revenue = validOrders.reduce((s, o) => s + o.total, 0);
   stats.innerHTML = `
     <div class="stat-card"><div class="stat-val">${validOrders.length}</div><div class="stat-lbl">Orders</div></div>
     <div class="stat-card"><div class="stat-val">${activeOrders}</div><div class="stat-lbl">Active</div></div>
     <div class="stat-card"><div class="stat-val">₹${revenue}</div><div class="stat-lbl">Revenue</div></div>`;
 
-  const list = kitchenOrderFilter === "active" ? orders.filter((o) => o.status !== "Delivered" && o.status !== "Cancelled") : orders;
+  const activeOrdersList = orders.filter((o) => !["Served", "Delivered", "Cancelled"].includes(o.status));
+  const list =
+    kitchenOrderFilter === "active"
+      ? activeOrdersList
+      : kitchenOrderFilter === "all"
+      ? orders
+      : orders.filter((o) => o.status === kitchenOrderFilter);
   const wrap = document.getElementById("kitchen-orders");
   if (!list.length) {
-    wrap.innerHTML = `<div class="order-card muted">कोई ${kitchenOrderFilter === "active" ? "active " : ""}ऑर्डर नहीं है।</div>`;
+    wrap.innerHTML = `<div class="order-card muted">इस फ़िल्टर में कोई ऑर्डर नहीं है।</div>`;
     return;
   }
   wrap.innerHTML = list
     .map((o) => {
       const itemsText = o.items.map((i) => `${i.qty}× ${i.name}${i.note ? ` (${i.note})` : ""}`).join("<br>");
       const pstat = o.payment_status || "Pending";
+      const displayStatus = o.status === "Delivered" ? "Served" : o.status;
       return `
         <div class="order-card">
           <div class="order-top">
             <span class="order-code">${o.order_code} — ${o.customer_name}</span>
-            <span class="status-pill ${o.status}">${o.status}</span>
+            <span class="status-pill ${o.status}">${displayStatus}</span>
           </div>
           <div class="muted">${o.order_mode} • ${o.customer_phone} • ${o.table_or_address} • <strong>₹${o.total}</strong> <span class="pay-badge ${pstat}">${o.payment_method}: ${pstat}</span></div>
           ${o.payment_utr ? `<div style="font-size:12px;color:#047857;font-weight:800;margin-top:4px">🏦 UPI UTR/Ref: ${o.payment_utr}</div>` : ""}
           ${o.cooking_instructions ? `<div style="font-size:12px;color:#B45309;font-weight:700;margin-top:4px">📝 ${o.cooking_instructions}</div>` : ""}
           <div style="font-size:12.5px;margin-top:6px;line-height:1.45">${itemsText}</div>
           <div class="kitchen-actions">
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">👨‍🍳 Preparing</button>
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Ready')">✅ Ready</button>
-            <button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Delivered')">🛵 Delivered</button>
+            ${o.status === "Placed" ? `<button class="z-ghost-btn kbtn-approve" onclick="setOrderStatus(${o.id}, 'Approved')">✅ Approve</button>` : ""}
+            ${["Placed", "Approved"].includes(o.status) ? `<button class="z-ghost-btn" onclick="setOrderStatus(${o.id}, 'Preparing')">👨‍🍳 Preparing</button>` : ""}
+            ${["Placed", "Approved", "Preparing"].includes(o.status) ? `<button class="z-ghost-btn kbtn-ready" onclick="setOrderStatus(${o.id}, 'Ready')">🔔 Ready</button>` : ""}
+            ${!["Served", "Delivered", "Cancelled"].includes(o.status) ? `<button class="z-ghost-btn kbtn-served" onclick="setOrderStatus(${o.id}, 'Served')">🍽️ Served</button>` : ""}
             <button class="z-ghost-btn" onclick="togglePaymentStatus(${o.id}, '${pstat === "Paid" ? "Pending" : "Paid"}')">${pstat === "Paid" ? "💰 Paid ✓" : "💵 Mark Paid"}</button>
             <button class="z-ghost-btn" style="color:#16A34A" onclick="notifyCustomerWhatsapp(${o.id})">📲 Notify</button>
             <button class="z-ghost-btn" onclick="printKot(${o.id})">🖨️ KOT</button>
-            <button class="z-ghost-btn" style="color:#DC2626" onclick="setOrderStatus(${o.id}, 'Cancelled')">✕ Cancel</button>
+            ${!["Served", "Delivered", "Cancelled"].includes(o.status) ? `<button class="z-ghost-btn kbtn-cancel" onclick="if(confirm('Cancel order ${o.order_code}?')) setOrderStatus(${o.id}, 'Cancelled')">✕ Cancel</button>` : ""}
           </div>
         </div>`;
     })
@@ -2023,7 +2017,7 @@ async function loadAnalytics() {
   const wrap = document.getElementById("analytics-wrap");
   if (!wrap) return;
   let a = null;
-  if (apiMode && (isAdminUser() || kitchenPin)) {
+  if (apiMode && isAdminUser()) {
     const res = await fetch("./api/analytics", { headers: adminHeaders(false) });
     if (res.ok) a = await res.json();
   }
@@ -2091,10 +2085,12 @@ function notifyCustomerWhatsapp(orderId) {
   const digits = String(o.customer_phone || "").replace(/\D/g, "").slice(-10);
   if (digits.length < 10) { showToast("Valid customer phone nahi mila"); return; }
   const statusMsgs = {
-    Placed: "aapka order receive ho gaya hai aur jald tayar hoga! 🙏",
+    Placed: "aapka order receive ho gaya hai aur jald approve hoga! 🙏",
+    Approved: "aapka order APPROVE ho gaya hai! Ab kitchen mein tayar hoga. ✅",
     Preparing: "aapka order kitchen mein fresh tayar ho raha hai! 👨‍🍳🔥",
-    Ready: "aapka order READY hai! Jald deliver / pickup ke liye tayar hai! ✅",
-    Delivered: "aapka order deliver ho chuka hai. Thank you for ordering from Foodie Baba! ⭐",
+    Ready: "aapka order READY hai! Counter / Table par le lein. 🔔",
+    Served: "aapka order serve ho chuka hai. Thank you for visiting Foodie Baba! ⭐",
+    Delivered: "aapka order serve ho chuka hai. Thank you for visiting Foodie Baba! ⭐",
     Cancelled: "aapka order cancel ho gaya hai. Help ke liye call karein: +91 7440872021.",
   };
   const note = statusMsgs[o.status] || `aapka order status: ${o.status}`;
@@ -2115,8 +2111,8 @@ function sendZReportWhatsapp() {
 
 function downloadSalesCsv() {
   if (!apiMode) { showToast("CSV export requires live Render backend"); return; }
-  const q = authToken ? `token=${encodeURIComponent(authToken)}` : `pin=${encodeURIComponent(kitchenPin)}`;
-  window.open(`./api/orders/export?${q}`, "_blank");
+  if (!isAdminUser() || !authToken) { showToast("🔒 Admin OTP login required"); return; }
+  window.open(`./api/orders/export?token=${encodeURIComponent(authToken)}`, "_blank");
 }
 
 /* Owner Store Settings & Coupons */
@@ -2160,7 +2156,7 @@ async function saveStoreSettings() {
 }
 
 async function loadOwnerCoupons() {
-  if (apiMode && (isAdminUser() || kitchenPin)) {
+  if (apiMode && isAdminUser()) {
     const res = await fetch("./api/coupons", { headers: adminHeaders(false) });
     if (res.ok) { const d = await res.json(); ownerCoupons = d.coupons || []; }
   } else {
