@@ -370,16 +370,40 @@ function backToCustomerLogin() {
   }
 }
 
-function gateBackToPhone() {
-  document.getElementById("gate-step-otp").classList.add("hidden");
-  document.getElementById("gate-step-phone").classList.remove("hidden");
+let pendingAuthEmail = "";
+
+function _hideAllGateSteps() {
+  ["gate-step-login", "gate-step-signup", "gate-step-otp", "gate-step-forgot", "gate-step-reset"].forEach((id) => {
+    document.getElementById(id)?.classList.add("hidden");
+  });
+}
+
+function switchGateTab(mode) {
+  _hideAllGateSteps();
+  document.getElementById("gate-mode-tabs")?.classList.remove("hidden");
+  document.getElementById("gate-tab-login")?.classList.toggle("active", mode === "login");
+  document.getElementById("gate-tab-signup")?.classList.toggle("active", mode === "signup");
+  document.getElementById(mode === "signup" ? "gate-step-signup" : "gate-step-login")?.classList.remove("hidden");
+}
+
+function gateBackToAuth() {
+  clearInterval(resendTimer);
+  switchGateTab("login");
+}
+
+function togglePw(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const isPw = inp.type === "password";
+  inp.type = isPw ? "text" : "password";
+  if (btn) btn.textContent = isPw ? "🙈" : "👁";
 }
 
 function startGateResendCountdown() {
   const btn = document.getElementById("gate-resend-btn");
   if (!btn) return;
   clearInterval(resendTimer);
-  let left = 20;
+  let left = 30;
   btn.disabled = true;
   btn.textContent = `Resend OTP in ${left}s`;
   resendTimer = setInterval(() => {
@@ -387,169 +411,234 @@ function startGateResendCountdown() {
     if (left <= 0) {
       clearInterval(resendTimer);
       btn.disabled = false;
-      btn.textContent = "Resend OTP";
+      btn.textContent = "🔄 Resend OTP";
     } else {
       btn.textContent = `Resend OTP in ${left}s`;
     }
   }, 1000);
 }
 
-async function gateRequestOtp() {
-  const btn = document.getElementById("gate-continue-btn");
-  if (btn && btn.disabled) return;
-  const inp = document.getElementById("gate-phone-input");
-  const err = document.getElementById("gate-err");
-  const raw = (inp.value || "").replace(/\D/g, "").slice(-10);
-  err.textContent = "";
-  if (raw.length !== 10 || !/^[6-9]/.test(raw)) {
-    err.textContent = "Kripya sahi 10-digit mobile number darj karein";
-    return;
-  }
-  if (btn) btn.disabled = true;
-  try {
-    const res = await fetch("./api/auth/send-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: raw }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.sms_sent) {
-      if (data.sms_error) console.warn("[Foodie Baba SMS]", data.sms_error);
-      const demoBox = document.getElementById("gate-demo-otp");
-      if (demoBox) {
-        demoBox.innerHTML = "";
-        demoBox.classList.add("hidden");
-      }
-      err.textContent = data.error || "SMS OTP send nahi ho paya — dobara try karein";
-      return;
-    }
-    pendingOtpPhone = data.phone;
-    pendingOtpNeedsName = Boolean(data.needs_name ?? !data.is_existing_user);
-    document.getElementById("gate-otp-phone").textContent = `+91 ${pendingOtpPhone}`;
-    const demoBox = document.getElementById("gate-demo-otp");
-    if (demoBox) {
-      demoBox.innerHTML = "";
-      demoBox.classList.add("hidden");
-    }
-    document.getElementById("gate-otp-input").value = "";
-    document.getElementById("gate-step-phone").classList.add("hidden");
-    document.getElementById("gate-step-name")?.classList.add("hidden");
-    document.getElementById("gate-step-otp").classList.remove("hidden");
-    startGateResendCountdown();
-    showToast("📩 SMS OTP sent to +91 " + pendingOtpPhone);
-  } catch (_) {
-    err.textContent = "Server se connect nahi ho paya — dobara try karein";
-  } finally {
-    if (btn) btn.disabled = false;
+function _finishGateLogin(data) {
+  authToken = data.token;
+  currentUser = data.user;
+  localStorage.setItem(LS_AUTH_TOKEN, authToken);
+  prefillUserFields();
+  updateAuthUI();
+  sessionStorage.removeItem("foodie_baba_ref");
+  setAppUnlocked(true);
+  switchView(isAdminUser() ? "kitchen" : "customer");
+  renderCartModal();
+  renderTracker();
+  if (isAdminUser()) {
+    showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
+  } else if (data.referral_bonus) {
+    showToast(`🎁 Welcome, ${currentUser.name}! +${25 + data.referral_bonus} Foodie Coins credited!`);
+  } else {
+    showToast(`👋 Welcome, ${currentUser.name || "Foodie"}!`);
   }
 }
 
-function gateWhatsappOtp() {
-  const phone = pendingOtpPhone || (document.getElementById("gate-phone-input")?.value || "").replace(/\D/g, "").slice(-10);
-  const msg = encodeURIComponent(`Hi Foodie Baba! Please verify my login OTP for mobile +91 ${phone || ""}.`);
-  const waBase = "https:" + `//wa.me/${storeSettings.whatsapp_number}?text=`;
-  window.open(waBase + msg, "_blank");
-  showToast("📲 Opening WhatsApp for OTP...");
-}
-
-async function gateVerifyOtp() {
-  const btn = document.getElementById("gate-verify-btn");
+async function gateLogin() {
+  const btn = document.getElementById("gate-login-btn");
   if (btn && btn.disabled) return;
-  const otp = (document.getElementById("gate-otp-input").value || "").replace(/\D/g, "");
-  const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
-  const err = document.getElementById("gate-otp-err");
-  err.textContent = "";
-  if (otp.length !== 6) {
-    err.textContent = "6-digit OTP darj karein";
-    return;
-  }
-  if (btn) btn.disabled = true;
-  try {
-    const res = await fetch("./api/auth/verify-otp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: pendingOtpPhone, otp, referral_code }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      err.textContent = data.error || "OTP verification failed";
-      return;
-    }
-    authToken = data.token;
-    currentUser = data.user;
-    localStorage.setItem(LS_AUTH_TOKEN, authToken);
-    prefillUserFields();
-    updateAuthUI();
-
-    if (data.needs_name || needsCustomerName(currentUser)) {
-      pendingOtpNeedsName = true;
-      showGateNameStep();
-      showToast("✅ OTP verified! Apna naam darj karein");
-      return;
-    }
-
-    setAppUnlocked(true);
-    const targetView = isAdminUser() ? "kitchen" : "customer";
-    switchView(targetView);
-    renderCartModal();
-    renderTracker();
-    if (isAdminUser()) {
-      showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
-    } else {
-      sessionStorage.removeItem("foodie_baba_ref");
-      if (data.is_new && data.referral_bonus) {
-        showToast(`🎁 Welcome! ${25 + data.referral_bonus} Foodie Coins credited (Referral Bonus)!`);
-      } else {
-        showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
-      }
-    }
-  } catch (_) {
-    err.textContent = "Verification failed — dobara try karein";
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-}
-
-async function gateSaveName() {
-  const btn = document.getElementById("gate-name-btn");
-  if (btn && btn.disabled) return;
-  const nameInp = document.getElementById("gate-name-input");
-  const name = (nameInp?.value || "").trim();
-  const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
-  const err = document.getElementById("gate-name-err");
+  const email = (document.getElementById("gate-login-email")?.value || "").trim().toLowerCase();
+  const password = document.getElementById("gate-login-password")?.value || "";
+  const err = document.getElementById("gate-login-err");
   if (err) err.textContent = "";
-  if (!name) {
-    if (err) err.textContent = "Kripya apna naam darj karein";
-    nameInp?.focus();
+  if (!email || !password) {
+    if (err) err.textContent = "Email aur Password dono darj karein";
     return;
   }
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch("./api/auth/profile", {
+    const res = await fetch("./api/auth/login", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
-      body: JSON.stringify({ name, referral_code }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (err) err.textContent = data.error || "Name save nahi ho paya";
+    if (data.needs_verification) {
+      pendingAuthEmail = data.email || email;
+      document.getElementById("gate-otp-email").textContent = pendingAuthEmail;
+      document.getElementById("gate-otp-input").value = "";
+      _hideAllGateSteps();
+      document.getElementById("gate-mode-tabs")?.classList.add("hidden");
+      document.getElementById("gate-step-otp")?.classList.remove("hidden");
+      startGateResendCountdown();
+      showToast("📧 Email verify karne ke liye OTP bhej diya gaya hai");
       return;
     }
-    currentUser = data.user;
-    prefillUserFields();
-    updateAuthUI();
-    sessionStorage.removeItem("foodie_baba_ref");
-    setAppUnlocked(true);
-    switchView(isAdminUser() ? "kitchen" : "customer");
-    renderCartModal();
-    renderTracker();
-    if (data.referral_bonus) {
-      showToast(`🎁 Welcome, ${currentUser.name}! +${data.referral_bonus} Referral Coins credited!`);
-    } else {
-      showToast(`🎉 Welcome, ${currentUser.name}!`);
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "Login failed";
+      return;
     }
+    _finishGateLogin(data);
   } catch (_) {
     if (err) err.textContent = "Server se connect nahi ho paya — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function gateSignup() {
+  const btn = document.getElementById("gate-signup-btn");
+  if (btn && btn.disabled) return;
+  const name = (document.getElementById("gate-signup-name")?.value || "").trim();
+  const phone = (document.getElementById("gate-signup-phone")?.value || "").replace(/\D/g, "").slice(-10);
+  const email = (document.getElementById("gate-signup-email")?.value || "").trim().toLowerCase();
+  const password = document.getElementById("gate-signup-password")?.value || "";
+  const referral_code = (document.getElementById("gate-ref-input")?.value || sessionStorage.getItem("foodie_baba_ref") || "").trim().toUpperCase();
+  const err = document.getElementById("gate-signup-err");
+  if (err) err.textContent = "";
+  if (!name) { if (err) err.textContent = "Kripya apna naam darj karein"; return; }
+  if (phone.length !== 10 || !/^[6-9]/.test(phone)) { if (err) err.textContent = "Sahi 10-digit mobile number darj karein"; return; }
+  if (!email.includes("@")) { if (err) err.textContent = "Valid email address darj karein"; return; }
+  if (password.length < 6) { if (err) err.textContent = "Password kam se kam 6 characters ka ho"; return; }
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("./api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, phone, email, password, referral_code }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "Sign up fail ho gaya";
+      return;
+    }
+    pendingAuthEmail = data.email || email;
+    document.getElementById("gate-otp-email").textContent = pendingAuthEmail;
+    document.getElementById("gate-otp-input").value = "";
+    _hideAllGateSteps();
+    document.getElementById("gate-mode-tabs")?.classList.add("hidden");
+    document.getElementById("gate-step-otp")?.classList.remove("hidden");
+    startGateResendCountdown();
+    showToast("📧 OTP aapke email par bhej diya gaya hai!");
+  } catch (_) {
+    if (err) err.textContent = "Server se connect nahi ho paya — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function gateVerifyEmailOtp() {
+  const btn = document.getElementById("gate-verify-btn");
+  if (btn && btn.disabled) return;
+  const otp = (document.getElementById("gate-otp-input")?.value || "").replace(/\D/g, "");
+  const err = document.getElementById("gate-otp-err");
+  if (err) err.textContent = "";
+  if (otp.length !== 6) { if (err) err.textContent = "6-digit Email OTP darj karein"; return; }
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("./api/auth/verify-email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingAuthEmail, otp }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "OTP galat hai";
+      return;
+    }
+    _finishGateLogin(data);
+  } catch (_) {
+    if (err) err.textContent = "Verification failed — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function gateResendEmailOtp() {
+  if (!pendingAuthEmail) return;
+  const err = document.getElementById("gate-otp-err");
+  if (err) err.textContent = "";
+  try {
+    const res = await fetch("./api/auth/resend-email-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingAuthEmail, purpose: "verify" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "OTP dubara nahi bhej paye";
+      return;
+    }
+    startGateResendCountdown();
+    showToast("📧 Naya OTP email par bhej diya gaya hai");
+  } catch (_) {
+    if (err) err.textContent = "Network error — dobara try karein";
+  }
+}
+
+function openGateForgot() {
+  _hideAllGateSteps();
+  document.getElementById("gate-mode-tabs")?.classList.add("hidden");
+  document.getElementById("gate-forgot-err").textContent = "";
+  const prefill = (document.getElementById("gate-login-email")?.value || "").trim();
+  if (prefill) document.getElementById("gate-forgot-email").value = prefill;
+  document.getElementById("gate-step-forgot")?.classList.remove("hidden");
+}
+
+async function gateForgotRequest() {
+  const btn = document.getElementById("gate-forgot-btn");
+  if (btn && btn.disabled) return;
+  const email = (document.getElementById("gate-forgot-email")?.value || "").trim().toLowerCase();
+  const err = document.getElementById("gate-forgot-err");
+  if (err) err.textContent = "";
+  if (!email.includes("@")) { if (err) err.textContent = "Valid email address darj karein"; return; }
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("./api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "Reset OTP nahi bhej paye";
+      return;
+    }
+    pendingAuthEmail = data.email || email;
+    document.getElementById("gate-reset-email").textContent = pendingAuthEmail;
+    document.getElementById("gate-reset-otp").value = "";
+    document.getElementById("gate-reset-password").value = "";
+    _hideAllGateSteps();
+    document.getElementById("gate-step-reset")?.classList.remove("hidden");
+    showToast("📧 Reset OTP email par bhej diya gaya hai");
+  } catch (_) {
+    if (err) err.textContent = "Server error — dobara try karein";
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function gateResetPassword() {
+  const btn = document.getElementById("gate-reset-btn");
+  if (btn && btn.disabled) return;
+  const otp = (document.getElementById("gate-reset-otp")?.value || "").replace(/\D/g, "");
+  const new_password = document.getElementById("gate-reset-password")?.value || "";
+  const err = document.getElementById("gate-reset-err");
+  if (err) err.textContent = "";
+  if (otp.length !== 6) { if (err) err.textContent = "6-digit OTP darj karein"; return; }
+  if (new_password.length < 6) { if (err) err.textContent = "Naya password min 6 chars ka ho"; return; }
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("./api/auth/reset-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: pendingAuthEmail, otp, new_password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (err) err.textContent = data.error || "Password update fail hua";
+      return;
+    }
+    document.getElementById("gate-login-email").value = pendingAuthEmail;
+    document.getElementById("gate-login-password").value = "";
+    switchGateTab("login");
+    showToast("✅ Password updated! Ab login karein.");
+  } catch (_) {
+    if (err) err.textContent = "Server error — dobara try karein";
   } finally {
     if (btn) btn.disabled = false;
   }

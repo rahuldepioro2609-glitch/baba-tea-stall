@@ -52,43 +52,86 @@
             <span>LOG IN OR SIGN UP</span>
           </div>
 
-          <!-- Gate Step 1: Mobile Number -->
-          <div id="gate-step-phone">
-            <div class="z-phone-wrap lg-phone-box">
-              <span class="z-cc">🇮🇳 +91</span>
-              <input id="gate-phone-input" type="tel" inputmode="numeric" maxlength="10" placeholder="Enter Phone Number" onkeydown="if(event.key==='Enter') gateRequestOtp()" />
-            </div>
-            <div id="gate-err" class="lg-err"></div>
-            <button type="button" id="gate-continue-btn" class="z-primary-btn full-btn lg-cta" onclick="gateRequestOtp()">Continue →</button>
+          <div id="gate-mode-tabs" class="lg-tabs">
+            <button type="button" id="gate-tab-login" class="lg-tab active" onclick="switchGateTab('login')">Log In</button>
+            <button type="button" id="gate-tab-signup" class="lg-tab" onclick="switchGateTab('signup')">Sign Up</button>
           </div>
 
-          <!-- Gate Step 2: 6-Digit OTP (No name field here!) -->
+          <!-- Step 1A: Log In (Email + Password) -->
+          <div id="gate-step-login">
+            <input id="gate-login-email" type="email" autocomplete="email" placeholder="Email Address" class="z-modal-input lg-field" onkeydown="if(event.key==='Enter') gateLogin()" />
+            <div class="lg-pw-wrap">
+              <input id="gate-login-password" type="password" autocomplete="current-password" placeholder="Password" class="z-modal-input lg-field" onkeydown="if(event.key==='Enter') gateLogin()" />
+              <button type="button" class="lg-pw-eye" onclick="togglePw('gate-login-password', this)" aria-label="Show password">👁</button>
+            </div>
+            <div style="text-align:right;margin:-4px 0 8px">
+              <button type="button" class="z-link-btn" onclick="openGateForgot()">Forgot password?</button>
+            </div>
+            <div id="gate-login-err" class="lg-err"></div>
+            <button type="button" id="gate-login-btn" class="z-primary-btn full-btn lg-cta" onclick="gateLogin()">Log In →</button>
+          </div>
+
+          <!-- Step 1B: Sign Up (Name + Mobile + Email + Password -> Email OTP) -->
+          <div id="gate-step-signup" class="hidden">
+            <input id="gate-signup-name" type="text" autocomplete="name" placeholder="Full Name *" class="z-modal-input lg-field" />
+            <div class="z-phone-wrap lg-phone-box lg-field">
+              <span class="z-cc">🇮🇳 +91</span>
+              <input id="gate-signup-phone" type="tel" inputmode="numeric" maxlength="10" placeholder="Mobile Number *" />
+            </div>
+            <input id="gate-signup-email" type="email" autocomplete="email" placeholder="Email Address * (OTP will be sent here)" class="z-modal-input lg-field" />
+            <div class="lg-pw-wrap">
+              <input id="gate-signup-password" type="password" autocomplete="new-password" placeholder="Create Password * (min 6 chars)" class="z-modal-input lg-field" onkeydown="if(event.key==='Enter') gateSignup()" />
+              <button type="button" class="lg-pw-eye" onclick="togglePw('gate-signup-password', this)" aria-label="Show password">👁</button>
+            </div>
+            <input id="gate-ref-input" type="text" maxlength="12" placeholder="Referral Code (Optional — get +25 coins)" class="z-modal-input lg-field" style="text-transform:uppercase" onkeydown="if(event.key==='Enter') gateSignup()" />
+            <div id="gate-signup-err" class="lg-err"></div>
+            <button type="button" id="gate-signup-btn" class="z-primary-btn full-btn lg-cta" onclick="gateSignup()">Send Email OTP →</button>
+          </div>
+
+          <!-- Step 2: 6-Digit Email OTP Verification -->
           <div id="gate-step-otp" class="hidden">
             <div class="lg-otp-head">
-              <span>💬 OTP sent to</span>
-              <strong id="gate-otp-phone" class="lg-otp-num"></strong>
-              <button type="button" class="z-link-btn" onclick="gateBackToPhone()">Change</button>
+              <span>📧 OTP sent to</span>
+              <strong id="gate-otp-email" class="lg-otp-num"></strong>
+              <button type="button" class="z-link-btn" onclick="gateBackToAuth()">Change</button>
             </div>
-            <div id="gate-demo-otp" class="z-demo-otp hidden"></div>
-            <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input lg-otp-box" onkeydown="if(event.key==='Enter') gateVerifyOtp()" />
+            <input id="gate-otp-input" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input lg-otp-box" onkeydown="if(event.key==='Enter') gateVerifyEmailOtp()" />
             <div id="gate-otp-err" class="lg-err"></div>
-            <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyOtp()">Verify &amp; Open Menu →</button>
+            <button type="button" id="gate-verify-btn" class="z-primary-btn full-btn lg-cta" onclick="gateVerifyEmailOtp()">Verify &amp; Open Menu →</button>
             <div class="lg-otp-links">
-              <button type="button" id="gate-resend-btn" class="lg-otp-action" onclick="gateRequestOtp()">🔄 Resend OTP</button>
-              <span class="lg-otp-sep"></span>
-              <button type="button" class="lg-otp-action lg-wa-text" onclick="gateWhatsappOtp()">📲 OTP on WhatsApp</button>
+              <button type="button" id="gate-resend-btn" class="lg-otp-action" onclick="gateResendEmailOtp()">🔄 Resend OTP</button>
             </div>
           </div>
 
-          <!-- Gate Step 3: Mandatory Name (Shown ONLY AFTER OTP is verified) -->
-          <div id="gate-step-name" class="hidden">
-            <div class="lg-otp-head" style="justify-content:center;color:#047857;font-weight:800;">
-              ✅ OTP Verified! Apna naam darj karein
+          <!-- Step 3A: Forgot Password (Email) -->
+          <div id="gate-step-forgot" class="hidden">
+            <div class="lg-otp-head" style="justify-content:center;font-weight:700;">
+              Reset password via Email OTP
             </div>
-            <input id="gate-name-input" type="text" placeholder="Your Name * (Mandatory)" required class="z-modal-input lg-name-box" onkeydown="if(event.key==='Enter') gateSaveName()" />
-            <input id="gate-ref-input" type="text" maxlength="12" placeholder="Referral Code (Optional — get +25 coins)" class="z-modal-input" style="text-transform:uppercase" onkeydown="if(event.key==='Enter') gateSaveName()" />
-            <div id="gate-name-err" class="lg-err"></div>
-            <button type="button" id="gate-name-btn" class="z-primary-btn full-btn lg-cta" onclick="gateSaveName()">Continue to Menu →</button>
+            <input id="gate-forgot-email" type="email" autocomplete="email" placeholder="Registered Email Address" class="z-modal-input lg-field" onkeydown="if(event.key==='Enter') gateForgotRequest()" />
+            <div id="gate-forgot-err" class="lg-err"></div>
+            <button type="button" id="gate-forgot-btn" class="z-primary-btn full-btn lg-cta" onclick="gateForgotRequest()">Send Reset OTP →</button>
+            <div class="lg-otp-links">
+              <button type="button" class="lg-otp-action" onclick="gateBackToAuth()">← Back to Log In</button>
+            </div>
+          </div>
+
+          <!-- Step 3B: Reset Password (OTP + New Password) -->
+          <div id="gate-step-reset" class="hidden">
+            <div class="lg-otp-head">
+              <span>📧 Reset OTP sent to</span>
+              <strong id="gate-reset-email" class="lg-otp-num"></strong>
+            </div>
+            <input id="gate-reset-otp" type="tel" inputmode="numeric" maxlength="6" placeholder="● ● ● ● ● ●" class="z-modal-input z-otp-input lg-otp-box" />
+            <div class="lg-pw-wrap">
+              <input id="gate-reset-password" type="password" autocomplete="new-password" placeholder="New Password (min 6 chars)" class="z-modal-input lg-field" onkeydown="if(event.key==='Enter') gateResetPassword()" />
+              <button type="button" class="lg-pw-eye" onclick="togglePw('gate-reset-password', this)" aria-label="Show password">👁</button>
+            </div>
+            <div id="gate-reset-err" class="lg-err"></div>
+            <button type="button" id="gate-reset-btn" class="z-primary-btn full-btn lg-cta" onclick="gateResetPassword()">Update Password →</button>
+            <div class="lg-otp-links">
+              <button type="button" class="lg-otp-action" onclick="gateBackToAuth()">← Back to Log In</button>
+            </div>
           </div>
         </div>
 

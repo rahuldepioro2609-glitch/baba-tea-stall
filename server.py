@@ -1,11 +1,15 @@
 import csv
+import hashlib
+import hmac
 import io
 import json
 import os
 import re
 import secrets
+import smtplib
 import sqlite3
 import time
+from email.message import EmailMessage
 from datetime import datetime, timezone, timedelta
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -27,6 +31,16 @@ ADMIN_PHONES = {
     for p in os.environ.get("ADMIN_PHONES", "7440872021").split(",")
     if len(re.sub(r"\D", "", p)) >= 10
 }
+ADMIN_EMAILS = {
+    e.strip().lower()
+    for e in os.environ.get("ADMIN_EMAILS", "").split(",")
+    if "@" in e
+}
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587") or 587)
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
+SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USER).strip()
 FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "").strip()
 TWOFACTOR_API_KEY = os.environ.get("TWOFACTOR_API_KEY", "").strip()
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -196,6 +210,95 @@ def normalize_phone(raw):
 def is_admin_phone(phone):
     p = normalize_phone(phone)
     return bool(p and p in ADMIN_PHONES)
+
+
+def is_admin_user(phone, email=""):
+    if is_admin_phone(phone):
+        return True
+    e = str(email or "").strip().lower()
+    return bool(e and e in ADMIN_EMAILS)
+
+
+def normalize_email(raw):
+    e = str(raw or "").strip().lower()
+    if re.match(r"^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$", e):
+        return e
+    return ""
+
+
+def hash_password(password):
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 120000).hex()
+    return f"pbkdf2${salt}${dk}"
+
+
+def verify_password(password, stored_hash):
+    if not stored_hash or not stored_hash.startswith("pbkdf2$"):
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3:
+        return False
+    _, salt, expected = parts
+    dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt.encode("utf-8"), 120000).hex()
+    return hmac.compare_digest(dk, expected)
+
+
+def _public_user(user):
+    if not user:
+        return None
+    u = dict(user)
+    u.pop("password_hash", None)
+    return u
+
+
+def send_email_otp(to_email, otp_code, purpose="verify"):
+    if not SMTP_USER or not SMTP_PASS:
+        return False, "Email OTP server configured nahi hai (SMTP_USER / SMTP_PASS env vars missing)."
+    subject = "Foodie Baba — Email Verification OTP" if purpose == "verify" else "Foodie Baba — Password Reset OTP"
+    heading = "Verify Your Email" if purpose == "verify" else "Reset Your Password"
+    plain = (
+        f"Namaste!\n\n"
+        f"Your Foodie Baba OTP is: {otp_code}\n"
+        f"This code is valid for 10 minutes. Do not share it with anyone.\n\n"
+        f"— Foodie Baba, Stanwada, Shivpuri"
+    )
+    html = f"""<!DOCTYPE html>
+<html><body style="font-family:Arial,sans-serif;background:#F7F6F1;padding:24px;margin:0">
+  <div style="max-width:440px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #E5E7EB">
+    <div style="background:#0B3D2E;padding:20px;text-align:center;color:#ffffff">
+      <h2 style="margin:0;font-size:22px">Foodie <span style="color:#FACC15">Baba</span></h2>
+      <p style="margin:4px 0 0;font-size:12px;color:#D1FAE5">Stanwada, Shivpuri's Pure Veg Cafe &amp; Chai</p>
+    </div>
+    <div style="padding:24px;text-align:center;color:#111827">
+      <h3 style="margin:0 0 8px">{heading}</h3>
+      <p style="margin:0 0 18px;font-size:14px;color:#4B5563">Use the 6-digit OTP below (valid for 10 minutes):</p>
+      <div style="display:inline-block;padding:12px 28px;border-radius:12px;background:#ECFDF5;border:1.5px solid #10B981;font-size:28px;font-weight:800;letter-spacing:8px;color:#0B3D2E">{otp_code}</div>
+      <p style="margin:18px 0 0;font-size:12px;color:#6B7280">If you didn't request this, you can safely ignore this email.</p>
+    </div>
+  </div>
+</body></html>"""
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = SMTP_FROM or SMTP_USER
+    msg["To"] = to_email
+    msg.set_content(plain)
+    msg.add_alternative(html, subtype="html")
+    try:
+        if SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=12) as server:
+                server.login(SMTP_USER, SMTP_PASS)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=12) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(SMTP_USER, SMTP_PASS)
+                server.send_message(msg)
+        return True, ""
+    except Exception as e:
+        print(f"[EMAIL] SMTP error for {to_email}: {e}", flush=True)
+        return False, str(e)[:180]
 
 
 def make_referral_code(phone):
@@ -409,12 +512,34 @@ def init_db():
     if db.is_pg:
         db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referral_code TEXT NOT NULL DEFAULT ''")
         db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS referred_by TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT NOT NULL DEFAULT ''")
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 0")
     else:
         u_cols = {r["name"] for r in db.fetchall("PRAGMA table_info(users)")}
         if "referral_code" not in u_cols:
             db.execute("ALTER TABLE users ADD COLUMN referral_code TEXT NOT NULL DEFAULT ''")
         if "referred_by" not in u_cols:
             db.execute("ALTER TABLE users ADD COLUMN referred_by TEXT NOT NULL DEFAULT ''")
+        if "email" not in u_cols:
+            db.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        if "password_hash" not in u_cols:
+            db.execute("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''")
+        if "email_verified" not in u_cols:
+            db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS email_otps (
+            email TEXT PRIMARY KEY,
+            purpose TEXT NOT NULL DEFAULT 'verify',
+            otp_code TEXT NOT NULL,
+            expires_at BIGINT NOT NULL,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            last_sent BIGINT NOT NULL DEFAULT 0
+        )
+        """
+    )
 
     db.execute(
         """
@@ -627,8 +752,8 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
             )
         )
         user = ensure_user_referral(db, user)
-        user["is_admin"] = is_admin_phone(user["phone"])
-        return user
+        user["is_admin"] = is_admin_user(user["phone"], user.get("email", ""))
+        return _public_user(user)
 
     def _has_valid_pin(self, query_params=None):
         token = self._get_auth_token(query_params)
@@ -894,6 +1019,323 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path
 
+        if path.endswith("/api/auth/signup"):
+            try:
+                data = self._read_json()
+                name = str(data.get("name") or "").strip()[:80]
+                phone = normalize_phone(data.get("phone"))
+                email = normalize_email(data.get("email"))
+                password = str(data.get("password") or "")
+                ref_in = re.sub(r"[^A-Za-z0-9]", "", str(data.get("referral_code") or "")).upper()[:12]
+                if not name:
+                    self._send_json({"error": "Kripya apna naam darj karein"}, status=400)
+                    return
+                if not phone:
+                    self._send_json({"error": "Valid 10-digit mobile number darj karein"}, status=400)
+                    return
+                if not email:
+                    self._send_json({"error": "Valid email address darj karein"}, status=400)
+                    return
+                if len(password) < 6:
+                    self._send_json({"error": "Password kam se kam 6 characters ka hona chahiye"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                by_email = db.fetchone("SELECT * FROM users WHERE LOWER(email) = ?", (email,))
+                if by_email and int(by_email.get("email_verified") or 0) == 1:
+                    db.close()
+                    self._send_json({"error": "Yeh email pehle se registered hai. Log In karein."}, status=409)
+                    return
+                by_phone = db.fetchone("SELECT * FROM users WHERE phone = ?", (phone,))
+                if by_phone and int(by_phone.get("email_verified") or 0) == 1 and (by_phone.get("email") or "").lower() != email:
+                    db.close()
+                    self._send_json({"error": "Yeh mobile number kisi aur account se juda hai."}, status=409)
+                    return
+                otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ?", (email,))
+                if otp_row and now - int(otp_row.get("last_sent") or 0) < 30:
+                    wait_s = 30 - (now - int(otp_row.get("last_sent") or 0))
+                    db.close()
+                    self._send_json({"error": f"Kripya {wait_s} second baad dubara koshish karein"}, status=429)
+                    return
+                pw_hash = hash_password(password)
+                if by_phone:
+                    db.execute(
+                        "UPDATE users SET name = ?, email = ?, password_hash = ?, email_verified = 0, last_login = ? WHERE phone = ?",
+                        (name, email, pw_hash, now, phone),
+                    )
+                else:
+                    ref_code = make_referral_code(phone)
+                    db.execute(
+                        """
+                        INSERT INTO users (phone, name, address, coins, referral_code, referred_by, email, password_hash, email_verified, created_at, last_login)
+                        VALUES (?, ?, '', 25, ?, '', ?, ?, 0, ?, ?)
+                        """,
+                        (phone, name, ref_code, email, pw_hash, now, now),
+                    )
+                if ref_in:
+                    u_row = db.fetchone("SELECT referred_by FROM users WHERE phone = ?", (phone,))
+                    if u_row and not (u_row.get("referred_by") or "").strip():
+                        referrer = db.fetchone("SELECT phone FROM users WHERE UPPER(referral_code) = ? AND phone != ?", (ref_in, phone))
+                        if referrer:
+                            db.execute("UPDATE users SET referred_by = ? WHERE phone = ?", (f"PENDING:{referrer['phone']}", phone))
+                otp_code = f"{secrets.randbelow(900000) + 100000}"
+                if otp_row:
+                    db.execute(
+                        "UPDATE email_otps SET purpose = 'verify', otp_code = ?, expires_at = ?, attempts = 0, last_sent = ? WHERE email = ?",
+                        (otp_code, now + 600, now, email),
+                    )
+                else:
+                    db.execute(
+                        "INSERT INTO email_otps (email, purpose, otp_code, expires_at, attempts, last_sent) VALUES (?, 'verify', ?, ?, 0, ?)",
+                        (email, otp_code, now + 600, now),
+                    )
+                db.commit()
+                db.close()
+                sent, err = send_email_otp(email, otp_code, "verify")
+                if not sent:
+                    self._send_json({"error": f"Verification email bhejne me dikkat aayi: {err}"}, status=502)
+                    return
+                self._send_json({"ok": True, "email": email, "message": "OTP sent to your email"})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/login"):
+            try:
+                data = self._read_json()
+                email = normalize_email(data.get("email"))
+                password = str(data.get("password") or "")
+                if not email or not password:
+                    self._send_json({"error": "Email aur Password dono darj karein"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                user = db.fetchone("SELECT * FROM users WHERE LOWER(email) = ?", (email,))
+                if not user or not verify_password(password, user.get("password_hash", "")):
+                    db.close()
+                    self._send_json({"error": "Email ya Password galat hai"}, status=401)
+                    return
+                if int(user.get("email_verified") or 0) != 1:
+                    otp_code = f"{secrets.randbelow(900000) + 100000}"
+                    otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ?", (email,))
+                    if otp_row:
+                        db.execute(
+                            "UPDATE email_otps SET purpose = 'verify', otp_code = ?, expires_at = ?, attempts = 0, last_sent = ? WHERE email = ?",
+                            (otp_code, now + 600, now, email),
+                        )
+                    else:
+                        db.execute(
+                            "INSERT INTO email_otps (email, purpose, otp_code, expires_at, attempts, last_sent) VALUES (?, 'verify', ?, ?, 0, ?)",
+                            (email, otp_code, now + 600, now),
+                        )
+                    db.commit()
+                    db.close()
+                    sent, err = send_email_otp(email, otp_code, "verify")
+                    if not sent:
+                        self._send_json({"error": f"Email verify nahi hai aur OTP bhejne me error aaya: {err}"}, status=502)
+                        return
+                    self._send_json({"ok": False, "needs_verification": True, "email": email, "error": "Pehle email OTP se verify karein. Naya OTP bhej diya gaya hai."})
+                    return
+                token = secrets.token_hex(32)
+                db.execute("INSERT INTO auth_tokens (token, phone, created_at, expires_at) VALUES (?, ?, ?, ?)", (token, user["phone"], now, now + 86400 * 30))
+                db.execute("UPDATE users SET last_login = ? WHERE phone = ?", (now, user["phone"]))
+                db.commit()
+                user["orders_count"] = int(db.scalar("SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'", (f"%{user['phone']}%",)))
+                user = ensure_user_referral(db, user)
+                user["is_admin"] = is_admin_user(user["phone"], user.get("email", ""))
+                db.close()
+                self._send_json({"ok": True, "token": token, "user": _public_user(user)})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/verify-email"):
+            try:
+                data = self._read_json()
+                email = normalize_email(data.get("email"))
+                otp_in = re.sub(r"\D", "", str(data.get("otp") or ""))[:6]
+                if not email or len(otp_in) != 6:
+                    self._send_json({"error": "Valid email aur 6-digit OTP darj karein"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ? AND purpose = 'verify'", (email,))
+                if not otp_row:
+                    db.close()
+                    self._send_json({"error": "Pehle Sign Up karke OTP mangwayein"}, status=400)
+                    return
+                if int(otp_row["expires_at"]) < now:
+                    db.close()
+                    self._send_json({"error": "OTP expire ho gaya hai. Resend OTP dabayein."}, status=400)
+                    return
+                if int(otp_row["attempts"]) >= 5:
+                    db.close()
+                    self._send_json({"error": "Zyada galat attempts. Naya OTP mangwayein."}, status=429)
+                    return
+                if not hmac.compare_digest(str(otp_row["otp_code"]), otp_in):
+                    db.execute("UPDATE email_otps SET attempts = attempts + 1 WHERE email = ?", (email,))
+                    db.commit()
+                    db.close()
+                    self._send_json({"error": "Galat OTP. Dobara check karein."}, status=400)
+                    return
+                user = db.fetchone("SELECT * FROM users WHERE LOWER(email) = ?", (email,))
+                if not user:
+                    db.close()
+                    self._send_json({"error": "Account nahi mila. Dobara Sign Up karein."}, status=404)
+                    return
+                referral_bonus = 0
+                ref_by = str(user.get("referred_by") or "")
+                if ref_by.startswith("PENDING:"):
+                    referrer_phone = ref_by.split(":", 1)[1]
+                    referrer = db.fetchone("SELECT phone FROM users WHERE phone = ?", (referrer_phone,))
+                    if referrer:
+                        referral_bonus = 25
+                        db.execute("UPDATE users SET coins = coins + 25 WHERE phone = ?", (referrer_phone,))
+                        db.execute("UPDATE users SET coins = coins + 25, referred_by = ? WHERE phone = ?", (referrer_phone, user["phone"]))
+                    else:
+                        db.execute("UPDATE users SET referred_by = '' WHERE phone = ?", (user["phone"],))
+                db.execute("UPDATE users SET email_verified = 1, last_login = ? WHERE phone = ?", (now, user["phone"]))
+                db.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                token = secrets.token_hex(32)
+                db.execute("INSERT INTO auth_tokens (token, phone, created_at, expires_at) VALUES (?, ?, ?, ?)", (token, user["phone"], now, now + 86400 * 30))
+                db.commit()
+                updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
+                updated["orders_count"] = int(db.scalar("SELECT COUNT(*) FROM orders WHERE customer_phone LIKE ? AND status != 'Cancelled'", (f"%{updated['phone']}%",)))
+                updated = ensure_user_referral(db, updated)
+                updated["is_admin"] = is_admin_user(updated["phone"], updated.get("email", ""))
+                db.close()
+                self._send_json({"ok": True, "token": token, "user": _public_user(updated), "referral_bonus": referral_bonus})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/resend-email-otp"):
+            try:
+                data = self._read_json()
+                email = normalize_email(data.get("email"))
+                purpose = "reset" if str(data.get("purpose") or "") == "reset" else "verify"
+                if not email:
+                    self._send_json({"error": "Valid email address darj karein"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                user = db.fetchone("SELECT phone FROM users WHERE LOWER(email) = ?", (email,))
+                if not user:
+                    db.close()
+                    self._send_json({"error": "Is email se koi account nahi mila"}, status=404)
+                    return
+                otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ?", (email,))
+                if otp_row and now - int(otp_row.get("last_sent") or 0) < 30:
+                    wait_s = 30 - (now - int(otp_row.get("last_sent") or 0))
+                    db.close()
+                    self._send_json({"error": f"Kripya {wait_s} second baad dubara bhejein"}, status=429)
+                    return
+                otp_code = f"{secrets.randbelow(900000) + 100000}"
+                if otp_row:
+                    db.execute(
+                        "UPDATE email_otps SET purpose = ?, otp_code = ?, expires_at = ?, attempts = 0, last_sent = ? WHERE email = ?",
+                        (purpose, otp_code, now + 600, now, email),
+                    )
+                else:
+                    db.execute(
+                        "INSERT INTO email_otps (email, purpose, otp_code, expires_at, attempts, last_sent) VALUES (?, ?, ?, ?, 0, ?)",
+                        (email, purpose, otp_code, now + 600, now),
+                    )
+                db.commit()
+                db.close()
+                sent, err = send_email_otp(email, otp_code, purpose)
+                if not sent:
+                    self._send_json({"error": f"Email bhejne me dikkat aayi: {err}"}, status=502)
+                    return
+                self._send_json({"ok": True, "email": email, "message": "OTP sent"})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/forgot-password"):
+            try:
+                data = self._read_json()
+                email = normalize_email(data.get("email"))
+                if not email:
+                    self._send_json({"error": "Valid email address darj karein"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                user = db.fetchone("SELECT phone FROM users WHERE LOWER(email) = ?", (email,))
+                if not user:
+                    db.close()
+                    self._send_json({"error": "Is email se koi account nahi mila"}, status=404)
+                    return
+                otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ?", (email,))
+                if otp_row and now - int(otp_row.get("last_sent") or 0) < 30:
+                    wait_s = 30 - (now - int(otp_row.get("last_sent") or 0))
+                    db.close()
+                    self._send_json({"error": f"Kripya {wait_s} second baad dubara bhejein"}, status=429)
+                    return
+                otp_code = f"{secrets.randbelow(900000) + 100000}"
+                if otp_row:
+                    db.execute(
+                        "UPDATE email_otps SET purpose = 'reset', otp_code = ?, expires_at = ?, attempts = 0, last_sent = ? WHERE email = ?",
+                        (otp_code, now + 600, now, email),
+                    )
+                else:
+                    db.execute(
+                        "INSERT INTO email_otps (email, purpose, otp_code, expires_at, attempts, last_sent) VALUES (?, 'reset', ?, ?, 0, ?)",
+                        (email, otp_code, now + 600, now),
+                    )
+                db.commit()
+                db.close()
+                sent, err = send_email_otp(email, otp_code, "reset")
+                if not sent:
+                    self._send_json({"error": f"Reset OTP bhejne me dikkat aayi: {err}"}, status=502)
+                    return
+                self._send_json({"ok": True, "email": email, "message": "Password reset OTP sent"})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
+        if path.endswith("/api/auth/reset-password"):
+            try:
+                data = self._read_json()
+                email = normalize_email(data.get("email"))
+                otp_in = re.sub(r"\D", "", str(data.get("otp") or ""))[:6]
+                new_pw = str(data.get("new_password") or "")
+                if not email or len(otp_in) != 6:
+                    self._send_json({"error": "Valid email aur 6-digit OTP darj karein"}, status=400)
+                    return
+                if len(new_pw) < 6:
+                    self._send_json({"error": "Naya password kam se kam 6 characters ka hona chahiye"}, status=400)
+                    return
+                now = int(time.time())
+                db = get_db()
+                otp_row = db.fetchone("SELECT * FROM email_otps WHERE email = ? AND purpose = 'reset'", (email,))
+                if not otp_row:
+                    db.close()
+                    self._send_json({"error": "Pehle Forgot Password OTP mangwayein"}, status=400)
+                    return
+                if int(otp_row["expires_at"]) < now:
+                    db.close()
+                    self._send_json({"error": "OTP expire ho gaya hai"}, status=400)
+                    return
+                if int(otp_row["attempts"]) >= 5:
+                    db.close()
+                    self._send_json({"error": "Zyada galat attempts. Naya OTP mangwayein."}, status=429)
+                    return
+                if not hmac.compare_digest(str(otp_row["otp_code"]), otp_in):
+                    db.execute("UPDATE email_otps SET attempts = attempts + 1 WHERE email = ?", (email,))
+                    db.commit()
+                    db.close()
+                    self._send_json({"error": "Galat OTP"}, status=400)
+                    return
+                db.execute("UPDATE users SET password_hash = ?, email_verified = 1 WHERE LOWER(email) = ?", (hash_password(new_pw), email))
+                db.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+                db.commit()
+                db.close()
+                self._send_json({"ok": True, "message": "Password updated! Ab login karein."})
+            except Exception as e:
+                self._send_json({"error": str(e)}, status=400)
+            return
+
         if path.endswith("/api/auth/send-otp"):
             try:
                 data = self._read_json()
@@ -1080,9 +1522,9 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
                 updated = ensure_user_referral(db, updated)
                 updated["orders_count"] = user["orders_count"]
-                updated["is_admin"] = is_admin_phone(user["phone"])
+                updated["is_admin"] = is_admin_user(user["phone"], updated.get("email", ""))
                 db.close()
-                self._send_json({"ok": True, "user": updated, "referral_bonus": referral_bonus})
+                self._send_json({"ok": True, "user": _public_user(updated), "referral_bonus": referral_bonus})
             except Exception as e:
                 self._send_json({"error": str(e)}, status=400)
             return
