@@ -434,7 +434,7 @@ def init_db():
 
     catalog_row = db.fetchone("SELECT value FROM store_settings WHERE key = 'menu_catalog_version'")
     catalog_ver = catalog_row["value"] if catalog_row else ""
-    if (catalog_ver != "baba_full_menu_v1" or db.scalar("SELECT COUNT(*) FROM menu_items") == 0) and os.path.exists(SEED_PATH):
+    if (catalog_ver != "baba_full_menu_v2" or db.scalar("SELECT COUNT(*) FROM menu_items") == 0) and os.path.exists(SEED_PATH):
         with open(SEED_PATH, encoding="utf-8") as f:
             seed_items = json.load(f)
         db.execute("DELETE FROM menu_items")
@@ -451,7 +451,7 @@ def init_db():
                     it.get("customizable", 0), it.get("in_stock", 1),
                 ),
             )
-        db.upsert("store_settings", ["key"], {"key": "menu_catalog_version", "value": "baba_full_menu_v1"})
+        db.upsert("store_settings", ["key"], {"key": "menu_catalog_version", "value": "baba_full_menu_v2"})
 
     db.commit()
     db.close()

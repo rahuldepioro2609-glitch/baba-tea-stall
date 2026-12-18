@@ -1064,3 +1064,36 @@ body.dark .z-confirm-summary {
   background: rgba(16, 185, 129, 0.14);
   color: #D1FAE5;
 }
+
+/* Studio-Grade Dish Photo Presentation */
+.z-photo-wrap img,
+.z-pick-card img,
+.z-mind-ring img,
+.z-detail-img-wrap img,
+.z-upsell-card img,
+.kitchen-thumb {
+  object-fit: cover;
+  object-position: center;
+  background: #F1F0EC;
+}
+.z-photo-wrap img {
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(11, 61, 46, 0.12);
+  border: 1px solid rgba(11, 61, 46, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.z-photo-wrap img:active {
+  transform: scale(0.97);
+}
+.z-pick-card {
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(4, 23, 15, 0.16);
+}
+.z-mind-ring {
+  padding: 2.5px;
+  background: linear-gradient(135deg, #10B981, #0B3D2E);
+  box-shadow: 0 4px 12px rgba(11, 61, 46, 0.14);
+}
+.z-mind-ring img {
+  border: 2px solid #fff;
+}
