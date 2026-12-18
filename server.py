@@ -34,7 +34,7 @@ ADMIN_PHONES = {
 }
 ADMIN_EMAILS = {
     e.strip().lower()
-    for e in os.environ.get("ADMIN_EMAILS", "").split(",")
+    for e in os.environ.get("ADMIN_EMAILS", "pradeepgit999@gmail.com").split(",")
     if "@" in e
 }
 SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
@@ -1601,7 +1601,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                     )
                 )
                 user = ensure_user_referral(db, user)
-                user["is_admin"] = is_admin_phone(phone)
+                user["is_admin"] = is_admin_user(phone, user.get("email", ""))
                 final_name = (user.get("name") or "").strip()
                 needs_name = (not user["is_admin"]) and (final_name in ("", "Foodie Guest"))
                 db.close()
