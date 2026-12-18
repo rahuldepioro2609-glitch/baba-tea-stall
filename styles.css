@@ -323,6 +323,7 @@ body {
   font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px;
 }
 .z-dish-price { font-size: 15px; font-weight: 800; color: var(--z-red); margin-top: 6px; }
+.z-dish-desc { font-size: 11.5px; color: var(--z-sub); margin-top: 4px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .z-dish-actions-mini { display: flex; gap: 8px; margin-top: 8px; }
 .z-mini-ic {
   width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--z-border);
@@ -389,7 +390,30 @@ body {
   position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: 460px; z-index: 35; box-shadow: 0 -2px 14px rgba(14, 26, 21, 0.08);
 }
-.z-bottom-nav { background: var(--z-white); display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--z-border); }
+.z-bottom-nav { background: var(--z-white); display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--z-border); }
+
+/* Zomato/Swiggy Account List & Admin Preview Banner */
+.z-acc-menu-list {
+  background: var(--z-white); border: 1px solid var(--z-border); border-radius: 16px;
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.z-acc-row {
+  width: 100%; border: none; background: transparent; padding: 14px 15px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 14px; font-weight: 700; color: var(--z-text); cursor: pointer;
+  border-bottom: 1px solid var(--z-paper-200); text-align: left;
+}
+.z-acc-row:last-child { border-bottom: none; }
+.z-acc-meta { font-size: 12.5px; font-weight: 700; color: var(--z-sub); }
+.z-admin-preview-bar {
+  background: var(--z-forest-950); color: #D1FAE5; padding: 8px 14px;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; font-weight: 800;
+}
+.z-admin-back-btn {
+  border: 1px solid #10B981; background: #0B3D2E; color: #6EE7B7;
+  font-size: 11.5px; font-weight: 800; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+}
 .z-nav-btn {
   border: none; background: transparent; padding: 7px 4px 8px;
   display: flex; flex-direction: column; align-items: center; gap: 2px;

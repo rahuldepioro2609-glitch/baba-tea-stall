@@ -47,6 +47,19 @@ let kitchenPin = sessionStorage.getItem(SS_KITCHEN_PIN) || "";
 let savedIds = new Set(JSON.parse(localStorage.getItem(LS_SAVED_KEY) || "[]"));
 let pendingNewPhoto = "";
 let pendingEditPhoto = "";
+let searchPlaceholderTimer = null;
+
+function isAdminUser() {
+  return Boolean(currentUser && currentUser.is_admin);
+}
+
+function adminHeaders(withJson = true) {
+  const h = {};
+  if (withJson) h["Content-Type"] = "application/json";
+  if (authToken) h.Authorization = `Bearer ${authToken}`;
+  if (kitchenPin) h["X-Kitchen-Pin"] = kitchenPin;
+  return h;
+}
 
 function showToast(msg) {
   const el = document.getElementById("z-toast");
@@ -119,15 +132,75 @@ function prefillUserFields() {
 
 function updateAuthUI() {
   const pill = document.getElementById("auth-nav-btn");
-  if (!pill) return;
-  if (currentUser) {
-    const first = (currentUser.name || "User").split(" ")[0];
-    pill.textContent = `🪙 ${currentUser.coins || 0} • ${first}`;
-    pill.classList.add("logged-in");
-  } else {
-    pill.textContent = "👤 Login";
-    pill.classList.remove("logged-in");
+  if (pill) {
+    if (currentUser) {
+      const first = (currentUser.name || "User").split(" ")[0];
+      pill.textContent = isAdminUser() ? `👨‍🍳 Admin` : `🪙 ${currentUser.coins || 0} • ${first}`;
+      pill.classList.add("logged-in");
+    } else {
+      pill.textContent = "👤 Login";
+      pill.classList.remove("logged-in");
+    }
   }
+  renderAccountView();
+}
+
+function renderAccountView() {
+  if (!currentUser) return;
+  const av = document.getElementById("acc-avatar");
+  if (av) av.textContent = (currentUser.name || "F")[0].toUpperCase();
+  const nm = document.getElementById("acc-name");
+  if (nm) nm.textContent = currentUser.name || "Foodie Guest";
+  const ph = document.getElementById("acc-phone");
+  if (ph) ph.textContent = `+91 ${currentUser.phone}`;
+  const cn = document.getElementById("acc-coins");
+  if (cn) cn.textContent = currentUser.coins || 0;
+  const oc = document.getElementById("acc-orders-cnt");
+  if (oc) oc.textContent = currentUser.orders_count || 0;
+  const sc = document.getElementById("acc-saved-cnt");
+  if (sc) sc.textContent = savedIds.size;
+  const en = document.getElementById("acc-edit-name");
+  if (en) en.value = currentUser.name || "";
+  const ea = document.getElementById("acc-edit-addr");
+  if (ea) ea.value = currentUser.address || "";
+}
+
+async function saveAccountProfile() {
+  const name = (document.getElementById("acc-edit-name")?.value || "").trim();
+  const address = (document.getElementById("acc-edit-addr")?.value || "").trim();
+  if (!authToken) return;
+  const res = await fetch("./api/auth/profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${authToken}` },
+    body: JSON.stringify({ name, address }),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    currentUser = data.user;
+    const cn = document.getElementById("cust-name");
+    const cl = document.getElementById("cust-loc");
+    if (cn) cn.value = currentUser.name;
+    if (cl) cl.value = currentUser.address;
+    updateAuthUI();
+    showToast("💾 Profile saved!");
+  }
+}
+
+function openCombosTab() {
+  switchView("customer");
+  const tc = document.getElementById("tab-customer");
+  const tcb = document.getElementById("tab-combos");
+  if (tc) tc.classList.remove("active");
+  if (tcb) tcb.classList.add("active");
+  jumpToCategory("🔥 Combo Deals");
+}
+
+function openSavedDishes() {
+  switchView("customer");
+  const btn = document.querySelector('#filter-bar .z-filter-chip[data-filter="saved"]');
+  setQuickFilter("saved", btn);
+  const bar = document.getElementById("filter-bar");
+  if (bar) bar.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ================= FULL-SCREEN ZOMATO-STYLE LOGIN GATE ================= */
@@ -270,10 +343,15 @@ async function gateVerifyOtp() {
     prefillUserFields();
     updateAuthUI();
     setAppUnlocked(true);
-    switchView("customer");
+    const targetView = isAdminUser() ? "kitchen" : "customer";
+    switchView(targetView);
     renderCartModal();
     renderTracker();
-    showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+    if (isAdminUser()) {
+      showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
+    } else {
+      showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+    }
   } catch (_) {
     err.textContent = "Verification failed — dobara try karein";
   }
@@ -412,9 +490,14 @@ async function verifyOtp() {
   updateAuthUI();
   closeAuthModal();
   setAppUnlocked(true);
+  switchView(isAdminUser() ? "kitchen" : "customer");
   renderCartModal();
   renderTracker();
-  showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+  if (isAdminUser()) {
+    showToast("👨‍🍳 Admin Login Successful — Partner Dashboard");
+  } else {
+    showToast(data.is_new ? "🎉 Welcome! 25 Foodie Coins credited!" : `👋 Welcome back, ${currentUser.name}!`);
+  }
 }
 
 async function saveUserProfile() {
@@ -454,7 +537,7 @@ async function logoutUser() {
 
 /* ================= OWNER PIN LOCK ================= */
 function updateKitchenLockUI() {
-  const locked = !kitchenPin;
+  const locked = !(isAdminUser() || Boolean(kitchenPin));
   const lockBox = document.getElementById("kitchen-lock-box");
   const content = document.getElementById("kitchen-content");
   if (lockBox && content) {
@@ -495,7 +578,11 @@ async function unlockKitchen() {
 function lockKitchen() {
   kitchenPin = "";
   sessionStorage.removeItem(SS_KITCHEN_PIN);
-  updateKitchenLockUI();
+  if (isAdminUser()) {
+    logoutUser();
+  } else {
+    updateKitchenLockUI();
+  }
 }
 
 function switchOwnerTab(tab) {
@@ -572,6 +659,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   initDarkMode();
   initArea();
   initTableQrParam();
+  initSearchPlaceholderCycle();
   await loadCurrentUser();
   if (currentUser) {
     setAppUnlocked(true);
@@ -581,9 +669,30 @@ window.addEventListener("DOMContentLoaded", async () => {
   await loadStore();
   await loadMenu();
   await loadOrders();
-  updateKitchenLockUI();
+  if (currentUser) {
+    switchView(isAdminUser() ? "kitchen" : "customer");
+  }
   setInterval(loadOrders, 5000);
 });
+
+function initSearchPlaceholderCycle() {
+  const input = document.getElementById("search-input");
+  if (!input) return;
+  const hints = [
+    "Search 'कुल्हड़ चाय', 'पनीर', 'दाल', 'मैगी'...",
+    "Search 'शाही पनीर', 'मसाला डोसा', 'चाऊमीन'...",
+    "Search 'आलू पराठा', 'पोहा', 'गुलाब जामुन'...",
+    "Search 'Combo Deals', 'Cold Coffee', 'तंदूरी रोटी'...",
+  ];
+  let idx = 0;
+  clearInterval(searchPlaceholderTimer);
+  searchPlaceholderTimer = setInterval(() => {
+    if (document.activeElement !== input && !input.value) {
+      idx = (idx + 1) % hints.length;
+      input.placeholder = hints[idx];
+    }
+  }, 3000);
+}
 
 async function loadStore() {
   try {
@@ -690,7 +799,7 @@ async function loadOrders() {
       if (res.ok) {
         const data = await res.json();
         const incoming = data.orders || [];
-        if (lastKnownOrderCount >= 0 && incoming.length > lastKnownOrderCount && kitchenPin) {
+        if (lastKnownOrderCount >= 0 && incoming.length > lastKnownOrderCount && (isAdminUser() || kitchenPin)) {
           playNewOrderBeep();
           showToast("🔔 New Order Received!");
         }
@@ -708,18 +817,36 @@ async function loadOrders() {
 }
 
 function switchView(view) {
-  if ((view === "customer" || view === "tracker") && !currentUser) {
+  if (!currentUser) {
     setAppUnlocked(false);
     showToast("🔐 Kripya pehle Mobile OTP se Login karein");
     return;
   }
-  ["customer", "tracker", "kitchen"].forEach((v) => {
-    document.getElementById(`view-${v}`).classList.toggle("hidden", v !== view);
-    document.getElementById(`tab-${v}`).classList.toggle("active", v === view);
+  if (view === "kitchen" && !isAdminUser()) {
+    showToast("🔒 Admin mobile number se login karein");
+    view = "customer";
+  }
+  ["customer", "tracker", "account", "kitchen"].forEach((v) => {
+    const el = document.getElementById(`view-${v}`);
+    if (el) el.classList.toggle("hidden", v !== view);
   });
-  document.getElementById("z-search-section").classList.toggle("hidden", view !== "customer");
-  document.getElementById("menu-fab").classList.toggle("hidden", view !== "customer");
-  if (view === "kitchen") updateKitchenLockUI();
+  ["customer", "combos", "tracker", "account"].forEach((t) => {
+    const btn = document.getElementById(`tab-${t}`);
+    if (btn) btn.classList.toggle("active", t === view);
+  });
+  const isKitchen = view === "kitchen";
+  const topbar = document.getElementById("z-topbar");
+  const bottomWrap = document.getElementById("customer-bottom-wrap");
+  const previewBar = document.getElementById("admin-preview-bar");
+  const searchSec = document.getElementById("z-search-section");
+  const menuFab = document.getElementById("menu-fab");
+  if (topbar) topbar.classList.toggle("hidden", isKitchen);
+  if (bottomWrap) bottomWrap.classList.toggle("hidden", isKitchen);
+  if (previewBar) previewBar.classList.toggle("hidden", !(isAdminUser() && !isKitchen));
+  if (searchSec) searchSec.classList.toggle("hidden", view !== "customer");
+  if (menuFab) menuFab.classList.toggle("hidden", view !== "customer");
+  if (isKitchen) updateKitchenLockUI();
+  if (view === "account") renderAccountView();
   updateCartBar();
 }
 
@@ -811,6 +938,7 @@ function toggleSave(id, ev) {
   else { savedIds.add(id); showToast("❤️ Saved to Favourites"); }
   localStorage.setItem(LS_SAVED_KEY, JSON.stringify([...savedIds]));
   renderMenu();
+  renderAccountView();
 }
 
 function shareDish(name, price, ev) {
@@ -885,6 +1013,7 @@ function renderMenu() {
                 <div class="z-dish-name" onclick="openDishDetail(${item.id})">${item.name}</div>
                 <div class="z-dish-rating">★ ${item.rating}</div>
                 <div class="z-dish-price">₹${item.price}</div>
+                ${item.description ? `<div class="z-dish-desc">${item.description}</div>` : ""}
                 <div class="z-dish-actions-mini">
                   <button class="z-mini-ic ${isSaved ? "saved" : ""}" onclick="toggleSave(${item.id}, event)">${isSaved ? "❤️" : "🤍"}</button>
                   <button class="z-mini-ic" onclick="shareDish('${item.name.replace(/'/g, "\\'")}', ${item.price}, event)">↗</button>
@@ -1517,7 +1646,7 @@ async function addNewMenuItem() {
   if (pendingNewPhoto) payload.image_url = pendingNewPhoto;
   const res = await fetch("./api/menu", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    headers: adminHeaders(),
     body: JSON.stringify(payload),
   });
   if (res.status === 401) { lockKitchen(); return; }
@@ -1557,7 +1686,7 @@ async function saveEditMenuItem() {
   if (pendingEditPhoto) payload.image_url = pendingEditPhoto;
   const res = await fetch("./api/menu/update", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    headers: adminHeaders(),
     body: JSON.stringify(payload),
   });
   if (res.status === 401) { lockKitchen(); return; }
@@ -1574,7 +1703,7 @@ async function deleteMenuItem(id) {
   if (!apiMode) { showToast("Requires live Render backend"); return; }
   const res = await fetch("./api/menu/delete", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    headers: adminHeaders(),
     body: JSON.stringify({ id }),
   });
   if (res.status === 401) { lockKitchen(); return; }
@@ -1586,7 +1715,7 @@ async function setOrderStatus(id, status) {
   if (apiMode) {
     const res = await fetch("./api/orders/status", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      headers: adminHeaders(),
       body: JSON.stringify({ id, status }),
     });
     if (res.status === 401) { lockKitchen(); return; }
@@ -1604,7 +1733,7 @@ async function togglePaymentStatus(id, paymentStatus) {
   if (apiMode) {
     const res = await fetch("./api/orders/payment", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      headers: adminHeaders(),
       body: JSON.stringify({ id, payment_status: paymentStatus }),
     });
     if (res.status === 401) { lockKitchen(); return; }
@@ -1622,7 +1751,7 @@ async function toggleStock(id, inStock) {
   if (apiMode) {
     const res = await fetch("./api/menu/toggle", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      headers: adminHeaders(),
       body: JSON.stringify({ id, in_stock: Boolean(inStock) }),
     });
     if (res.status === 401) { lockKitchen(); return; }
@@ -1639,8 +1768,8 @@ async function loadAnalytics() {
   const wrap = document.getElementById("analytics-wrap");
   if (!wrap) return;
   let a = null;
-  if (apiMode && kitchenPin) {
-    const res = await fetch("./api/analytics", { headers: { "X-Kitchen-Pin": kitchenPin } });
+  if (apiMode && (isAdminUser() || kitchenPin)) {
+    const res = await fetch("./api/analytics", { headers: adminHeaders(false) });
     if (res.ok) a = await res.json();
   }
   if (!a) {
@@ -1702,7 +1831,8 @@ async function loadAnalytics() {
 
 function downloadSalesCsv() {
   if (!apiMode) { showToast("CSV export requires live Render backend"); return; }
-  window.open(`./api/orders/export?pin=${encodeURIComponent(kitchenPin)}`, "_blank");
+  const q = authToken ? `token=${encodeURIComponent(authToken)}` : `pin=${encodeURIComponent(kitchenPin)}`;
+  window.open(`./api/orders/export?${q}`, "_blank");
 }
 
 /* Owner Store Settings & Coupons */
@@ -1733,7 +1863,7 @@ async function saveStoreSettings() {
   if (apiMode) {
     const res = await fetch("./api/store", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+      headers: adminHeaders(),
       body: JSON.stringify(payload),
     });
     if (res.status === 401) { lockKitchen(); return; }
@@ -1746,8 +1876,8 @@ async function saveStoreSettings() {
 }
 
 async function loadOwnerCoupons() {
-  if (apiMode && kitchenPin) {
-    const res = await fetch("./api/coupons", { headers: { "X-Kitchen-Pin": kitchenPin } });
+  if (apiMode && (isAdminUser() || kitchenPin)) {
+    const res = await fetch("./api/coupons", { headers: adminHeaders(false) });
     if (res.ok) { const d = await res.json(); ownerCoupons = d.coupons || []; }
   } else {
     ownerCoupons = publicCoupons;
@@ -1780,7 +1910,7 @@ async function createCoupon() {
   if (!apiMode) { showToast("Requires live Render backend"); return; }
   const res = await fetch("./api/coupons", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    headers: adminHeaders(),
     body: JSON.stringify({ action: "create", code, discount_type, discount_value, min_order, max_discount: 100 }),
   });
   if (res.ok) {
@@ -1800,7 +1930,7 @@ async function manageCoupon(action, id, active) {
   if (!apiMode) { showToast("Requires live Render backend"); return; }
   const res = await fetch("./api/coupons", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Kitchen-Pin": kitchenPin },
+    headers: adminHeaders(),
     body: JSON.stringify({ action, id, active: Boolean(active) }),
   });
   if (res.ok) { await loadStore(); await loadOwnerCoupons(); showToast("Coupons updated"); }

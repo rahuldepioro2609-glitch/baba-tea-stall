@@ -23,6 +23,11 @@ DB_PATH = os.path.join(BASE_DIR, "baba_tea.db")
 SEED_PATH = os.path.join(BASE_DIR, "menu.json")
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 KITCHEN_PIN = os.environ.get("KITCHEN_PIN", "1234")
+ADMIN_PHONES = {
+    re.sub(r"\D", "", p)[-10:]
+    for p in os.environ.get("ADMIN_PHONES", "7440872021").split(",")
+    if len(re.sub(r"\D", "", p)) >= 10
+}
 FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "").strip()
 TWOFACTOR_API_KEY = os.environ.get("TWOFACTOR_API_KEY", "").strip()
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -184,6 +189,11 @@ def normalize_phone(raw):
     if len(digits) == 10 and digits[0] in "6789":
         return digits
     return ""
+
+
+def is_admin_phone(phone):
+    p = normalize_phone(phone)
+    return bool(p and p in ADMIN_PHONES)
 
 
 def send_sms_otp(phone10, otp_code):
@@ -477,14 +487,16 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8"))
 
-    def _get_auth_token(self):
+    def _get_auth_token(self, query_params=None):
         auth = (self.headers.get("Authorization") or "").strip()
         if auth.lower().startswith("bearer "):
             return auth[7:].strip()
+        if query_params and "token" in query_params:
+            return (query_params["token"][0] or "").strip()
         return ""
 
-    def _get_current_user(self, db):
-        token = self._get_auth_token()
+    def _get_current_user(self, db, query_params=None):
+        token = self._get_auth_token(query_params)
         if not token:
             return None
         now = int(time.time())
@@ -504,17 +516,27 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 (f"%{user['phone']}%",),
             )
         )
+        user["is_admin"] = is_admin_phone(user["phone"])
         return user
 
     def _has_valid_pin(self, query_params=None):
         pin = (self.headers.get("X-Kitchen-Pin") or "").strip()
         if not pin and query_params and "pin" in query_params:
             pin = (query_params["pin"][0] or "").strip()
-        return pin == KITCHEN_PIN
+        if pin and pin == KITCHEN_PIN:
+            return True
+        token = self._get_auth_token(query_params)
+        if token:
+            db = get_db()
+            user = self._get_current_user(db, query_params)
+            db.close()
+            if user and user.get("is_admin"):
+                return True
+        return False
 
     def _require_kitchen_pin(self, query_params=None):
         if not self._has_valid_pin(query_params):
-            self._send_json({"error": "Unauthorized: valid Kitchen PIN required"}, status=401)
+            self._send_json({"error": "Unauthorized: Admin login required"}, status=401)
             return False
         return True
 
@@ -838,6 +860,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                         (f"%{phone}%",),
                     )
                 )
+                user["is_admin"] = is_admin_phone(phone)
                 db.close()
                 self._send_json({"ok": True, "token": token, "user": user, "is_new": is_new})
             except Exception as e:
@@ -859,6 +882,7 @@ class FoodieBabaHandler(SimpleHTTPRequestHandler):
                 db.commit()
                 updated = db.fetchone("SELECT * FROM users WHERE phone = ?", (user["phone"],))
                 updated["orders_count"] = user["orders_count"]
+                updated["is_admin"] = is_admin_phone(user["phone"])
                 db.close()
                 self._send_json({"ok": True, "user": updated})
             except Exception as e:

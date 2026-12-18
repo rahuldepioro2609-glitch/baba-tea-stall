@@ -29,9 +29,7 @@
   <div id="login-gate" class="login-gate">
     <div class="lg-shell">
       <div class="lg-hero">
-        <div class="lg-hero-top">
-          <button type="button" class="lg-top-pill" onclick="openOwnerFromGate()">👨‍🍳 Owner Login</button>
-        </div>
+        <div class="lg-hero-top" style="min-height:10px;margin-bottom:4px;"></div>
         <div class="lg-brand-center">
           <div class="lg-logo-ring">
             <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="lg-logo" onerror="this.src='./images/baba-tea-icon-192.png'" />
@@ -86,8 +84,14 @@
   <div id="z-toast" class="z-toast hidden"></div>
 
   <div id="app-shell" class="app-shell hidden">
+    <!-- Admin Preview Banner (only visible when Admin previews Customer Menu) -->
+    <div id="admin-preview-bar" class="z-admin-preview-bar hidden">
+      <span>👨‍🍳 Admin Preview Mode</span>
+      <button type="button" class="z-admin-back-btn" onclick="switchView('kitchen')">← Back to Admin Panel</button>
+    </div>
+
     <!-- TOP HEADER -->
-    <header class="z-topbar">
+    <header id="z-topbar" class="z-topbar">
       <div class="z-loc-row">
         <button class="z-loc-btn" onclick="openLocationModal()">
           <span class="z-pin">📍</span>
@@ -98,7 +102,7 @@
         </button>
         <div class="z-top-right">
           <button id="theme-btn" class="z-icon-pill" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
-          <button id="auth-nav-btn" class="z-profile-pill" onclick="openAuthModal()">👤 Login</button>
+          <button id="auth-nav-btn" class="z-profile-pill" onclick="switchView('account')">🪙 25</button>
           <div class="z-veg-toggle" title="100% Pure Veg Kitchen">
             <span class="z-veg-lbl">VEG<br>MODE</span>
             <span class="z-switch on"><span class="z-knob"></span></span>
@@ -243,25 +247,61 @@
       <div id="tracker-list" class="z-card-stack"></div>
     </main>
 
-    <!-- CAFE OWNER / KITCHEN PARTNER DASHBOARD -->
-    <main id="view-kitchen" class="main-content hidden">
-      <div id="kitchen-lock-box" class="order-card" style="text-align:center;padding:28px 16px;">
-        <img src="./images/foodie-baba-logo.png" alt="Foodie Baba" class="z-owner-logo-badge" onerror="this.src='./images/baba-tea-icon-192.png'" />
-        <h2 style="font-size:18px;font-weight:900;margin-bottom:4px;">Foodie Baba Owner Login</h2>
-        <p class="muted" style="margin-bottom:16px;">Orders, Menu, Analytics & Store Settings ke liye PIN darj karein</p>
-        <input id="kitchen-pin-input" type="password" inputmode="numeric" maxlength="10" placeholder="Enter PIN (default: 1234)" class="z-pin-input" onkeydown="if(event.key==='Enter') unlockKitchen()" />
-        <div id="kitchen-pin-err" class="muted" style="color:#DC2626;font-weight:700;margin-bottom:8px;"></div>
-        <button class="z-primary-btn" style="width:100%;max-width:240px;" onclick="unlockKitchen()">Unlock Owner Dashboard</button>
-        <div style="margin-top:10px;"><button type="button" class="z-link-btn" onclick="backToCustomerLogin()">← Customer Login par wapas jayein</button></div>
-        <div class="z-login-powered">✨ Powered by <strong>Depioro AI</strong></div>
+    <!-- CUSTOMER ACCOUNT TAB (Zomato / Swiggy Style) -->
+    <main id="view-account" class="main-content hidden">
+      <div class="z-page-head">
+        <h2>My Account</h2>
+        <button class="z-ghost-btn" onclick="toggleDarkMode()">🌓 Theme</button>
       </div>
+      <div class="z-profile-hero">
+        <div class="z-avatar-circle" id="acc-avatar">F</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:900;font-size:17px" id="acc-name">Foodie Guest</div>
+          <div class="muted" id="acc-phone">+91 0000000000</div>
+        </div>
+        <div class="z-coins-badge">🪙 <span id="acc-coins">0</span> Coins</div>
+      </div>
+      <div class="z-acc-menu-list">
+        <button type="button" class="z-acc-row" onclick="switchView('tracker')">
+          <span>📦 My Orders</span>
+          <span class="z-acc-meta"><span id="acc-orders-cnt">0</span> ▸</span>
+        </button>
+        <button type="button" class="z-acc-row" onclick="openSavedDishes()">
+          <span>❤️ Saved Favourites</span>
+          <span class="z-acc-meta"><span id="acc-saved-cnt">0</span> ▸</span>
+        </button>
+        <button type="button" class="z-acc-row" onclick="openLocationModal()">
+          <span>📍 Delivery Location</span>
+          <span class="z-acc-meta">Change ▸</span>
+        </button>
+        <a href="tel:+917440872021" class="z-acc-row" style="text-decoration:none;color:inherit">
+          <span>📞 Help & Support (Call Foodie Baba)</span>
+          <span class="z-acc-meta">Call ▸</span>
+        </a>
+      </div>
+      <div class="z-opt-card" style="margin-top:12px;">
+        <div class="z-opt-title">Saved Profile & Default Address</div>
+        <input id="acc-edit-name" type="text" placeholder="Full Name" class="z-modal-input" />
+        <input id="acc-edit-addr" type="text" placeholder="Default Delivery Address / Locality" class="z-modal-input" />
+        <button class="z-primary-btn full-btn" style="margin-top:0" onclick="saveAccountProfile()">💾 Save Profile</button>
+      </div>
+      <button class="z-outline-btn full-btn" style="margin-top:4px;color:#DC2626;border-color:#FCA5A5" onclick="logoutUser()">🚪 Logout</button>
+    </main>
 
-      <div id="kitchen-content" class="hidden">
+    <!-- ADMIN / PARTNER DASHBOARD (Only opens when logged in with Admin Mobile Number) -->
+    <main id="view-kitchen" class="main-content hidden">
+      <div id="kitchen-lock-box" class="hidden"></div>
+
+      <div id="kitchen-content">
         <div class="z-page-head">
-          <h2>Owner Dashboard</h2>
-          <div style="display:flex;gap:6px;">
+          <div>
+            <div class="z-sheet-tag">FOODIE BABA PARTNER</div>
+            <h2 style="margin-top:2px;">Admin Dashboard</h2>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
             <button id="sound-toggle-btn" class="z-ghost-btn" onclick="toggleOrderSound()">🔔 Alert ON</button>
-            <button class="z-ghost-btn" onclick="lockKitchen()">🔒 Lock</button>
+            <button class="z-ghost-btn" onclick="switchView('customer')">👁️ Menu</button>
+            <button class="z-ghost-btn" style="color:#DC2626" onclick="logoutUser()">🚪 Logout</button>
           </div>
         </div>
 
@@ -393,20 +433,24 @@
       <div class="z-cart-cta">View Cart ▸</div>
     </div>
 
-    <!-- Bottom Navigation -->
-    <div class="z-bottom-wrap">
+    <!-- Zomato / Swiggy Style Customer Bottom Navigation (Zero Admin Tabs) -->
+    <div id="customer-bottom-wrap" class="z-bottom-wrap">
       <nav class="z-bottom-nav">
         <button id="tab-customer" class="z-nav-btn active" onclick="switchView('customer')">
           <span class="z-nav-ic">🛵</span>
           <span>Delivery</span>
         </button>
+        <button id="tab-combos" class="z-nav-btn" onclick="openCombosTab()">
+          <span class="z-nav-ic">🔥</span>
+          <span>Combos</span>
+        </button>
         <button id="tab-tracker" class="z-nav-btn" onclick="switchView('tracker')">
           <span class="z-nav-ic">📦</span>
           <span>Orders</span>
         </button>
-        <button id="tab-kitchen" class="z-nav-btn" onclick="switchView('kitchen')">
-          <span class="z-nav-ic">👨‍🍳</span>
-          <span>Owner</span>
+        <button id="tab-account" class="z-nav-btn" onclick="switchView('account')">
+          <span class="z-nav-ic">👤</span>
+          <span>Account</span>
         </button>
       </nav>
     </div>
